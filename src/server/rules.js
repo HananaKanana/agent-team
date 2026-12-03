@@ -3,10 +3,10 @@
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clearOps, opsSection, parseOps, stepCount } from '../demo.js';
-import { ARCH_DOC, ARCH_MAX, designDocPath, designExcerpt } from '../design-doc.js';
-import { isArchitectRole, isDevRole } from '../dev-guide.js';
+import { ARCH_DOC, ARCH_MAX, designDocPath, designExcerpt, uiDirPath, uiExcerpt } from '../design-doc.js';
+import { isArchitectRole, isDevRole, isUxRole } from '../dev-guide.js';
 import { AteamError } from '../errors.js';
-import { DEFAULT_TEST_TEMPLATE } from '../format.js';
+import { DEFAULT_TEST_TEMPLATE, isTestRole } from '../format.js';
 import { rulesFor, sectionCounts } from '../rules.js';
 import { dataDir, root, rulesFile, store, testTemplateFile } from './context.js';
 import { egoProfileList } from './agents.js';
@@ -78,9 +78,9 @@ function readProjectFile(rel) {
 
 export function withRules(result, agentId) {
   if (!result) return result;
-  // 测试卡、演播卡的输出里要写明这次用哪个浏览器（看板设置「测试用的浏览器」）
+  // 测试卡、演播卡、界面设计卡的输出里要写明这次用哪个浏览器（看板设置「测试用的浏览器」）
   const t = result.task;
-  if (t && (t.kind === 'demo' || /^(test|qa|测试)$/i.test(String(t.role ?? '').trim()))) {
+  if (t && (t.kind === 'demo' || /^(test|qa|测试)$/i.test(String(t.role ?? '').trim()) || isUxRole(t.role))) {
     result = { ...result, browser: store.config().testBrowser };
     // ego-browser：派卡、开始预演 / 演播时分一个测试用 profile 给这个 worker 独占（没有 ateam 开头的 profile 时不分，输出和以前一样）
     if (result.browser === 'ego' && agentId && EGO_KINDS.has(result.kind)) {
@@ -114,6 +114,18 @@ export function withRules(result, agentId) {
     }
     const checks = store.config().submitChecks.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
     if (checks.length) out.submitChecks = checks;
+  }
+  // 开发卡、测试卡：同一个需求有界面设计卡的，附上设计稿位置；开发卡再贴出设计稿 README 里提到这张卡路径的行
+  if (result.task.kind !== 'demo' && (isDevRole(result.task.role) || isTestRole(result.task.role))) {
+    const uis = store.state.tasks.filter((d) => d.jobId === result.task.jobId && d.id !== result.task.id && d.kind !== 'demo' && isUxRole(d.role) && d.status !== 'cancelled');
+    if (uis.length) {
+      out.uis = uis.map((d) => {
+        const dir = uiDirPath(d);
+        const readme = isDevRole(result.task.role) ? readProjectFile(`${dir}/README.md`) : null;
+        const excerpt = readme ? uiExcerpt(readme, result.task.paths) : '';
+        return { id: d.id, title: d.title, dir, status: d.status, ...(excerpt ? { excerpt } : {}) };
+      });
+    }
   }
   const job = store.state.jobs.find((j) => j.id === result.task.jobId);
   if (job?.description?.trim()) out.job = { id: job.id, title: job.title, description: job.description.trim() };

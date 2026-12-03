@@ -56,3 +56,32 @@ export function designExcerpt(text, taskPaths) {
     data: clip(s[7]?.body ?? '', SECTION_MAX.data, 7),
   };
 }
+
+// ---------- 界面设计稿（ux 卡）----------
+// 设计稿目录：任务路径里第一个不是文件的路径（.md、.html 这类除外），否则 docs/ui/<卡号>
+export function uiDirPath(task) {
+  const paths = (task.paths ?? []).map(norm).filter((p) => p && p !== '.');
+  return paths.find((p) => !/\.[a-z0-9]+$/i.test(p)) ?? `docs/ui/${task.id}`;
+}
+const UI_MAX = 4000;
+
+// 设计稿 README 里和这张卡有关的行：各张表里提到卡的路径的行，带表头和所在小节的标题。没有就返回空串
+export function uiExcerpt(text, taskPaths) {
+  const paths = (taskPaths ?? []).map(norm);
+  const out = [];
+  let heading = '';
+  let table = [];
+  const flush = () => {
+    const rows = table.slice(2).filter((l) => mentionsPaths(l, paths));
+    if (rows.length) out.push(...(heading ? [heading, ''] : []), ...table.slice(0, 2), ...rows, '');
+    table = [];
+  };
+  for (const line of String(text ?? '').split('\n')) {
+    if (/^\s*\|/.test(line)) { table.push(line); continue; }
+    if (table.length) flush();
+    if (/^#{2,4}\s/.test(line)) heading = line.replace(/^#+/, '####');
+  }
+  if (table.length) flush();
+  const s = out.join('\n').trim();
+  return s.length <= UI_MAX ? s : `${s.slice(0, UI_MAX).replace(/\n[^\n]*$/, '')}\n…（后面还有，见设计稿 README）`;
+}

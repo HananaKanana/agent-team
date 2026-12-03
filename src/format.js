@@ -1,7 +1,7 @@
 // 把任务、事件、状态渲染成给大模型读的 markdown 文本。
 // worker skill 依赖 formatWait 的标题文本，修改时要同步 skills/ateam-worker/SKILL.md。
 import { stepsLabel } from './demo.js';
-import { architectureSection, checksSection, designGuide, designSection, devGuide, isArchitectRole, isDevRole } from './dev-guide.js';
+import { architectureSection, checksSection, designGuide, designSection, devGuide, isArchitectRole, isDevRole, isUxRole, uiSection, uxGuide } from './dev-guide.js';
 
 const STATUS = {
   pending: '待领取',
@@ -165,6 +165,8 @@ const CRITIQUE_STATUS = {
 
 // 测试卡常见的毛病：一进浏览器就忘了报进度，看板上一直没动静，15 分钟后还会被当成停住
 export const isTestRole = (role) => /^(test|qa|测试)$/i.test(String(role ?? '').trim());
+// 能用浏览器的卡：测试卡（操作页面验收）、界面设计卡（只看现状和自己的设计稿）
+export const isBrowserRole = (role) => isTestRole(role) || isUxRole(role);
 // 测试报告放哪：任务路径里直接写了 .md 文件就用它，否则放在第一个路径下面。报告一律是 Markdown
 export function testReportPath(task) {
   const ext = '.md';
@@ -316,10 +318,12 @@ function footer(agentId, task, kind, tpl, browser, egoProfile, result = {}) {
     '',
     `进度：ateam progress --as ${agentId} "..."`,
     `完成：ateam submit --as ${agentId} "<总结>"（第一行一句话说清做了什么，会作为 git 提交标题；下面再写文件、验证等细节）`,
-    ...(task && task.kind !== 'demo' && !isTestRole(task.role) ? [DEV_NO_BROWSER] : []),
-    ...(work && isDevRole(task.role) && fresh ? [...architectureSection(result.architecture, kind !== 'rejected'), ...designSection(result.designs, kind !== 'rejected'), ...devGuide(agentId, task.role, kind !== 'rejected'), ...checksSection(result.submitChecks)] : []),
+    ...(task && task.kind !== 'demo' && !isBrowserRole(task.role) ? [DEV_NO_BROWSER] : []),
+    ...(work && isDevRole(task.role) && fresh ? [...architectureSection(result.architecture, kind !== 'rejected'), ...designSection(result.designs, kind !== 'rejected'), ...uiSection(result.uis, { full: kind !== 'rejected' }), ...devGuide(agentId, task.role, kind !== 'rejected'), ...checksSection(result.submitChecks)] : []),
     ...(work && isArchitectRole(task.role) && fresh ? [...architectureSection(result.architecture, kind !== 'rejected'), ...designGuide(agentId, task, kind !== 'rejected')] : []),
-    ...(task && task.kind !== 'demo' && isTestRole(task.role) && browser ? browserSection(browser, { space: task.id, agentId, profile: egoProfile }) : []),
+    ...(work && isUxRole(task.role) && fresh ? uxGuide(agentId, task, kind !== 'rejected') : []),
+    ...(task && task.kind !== 'demo' && isBrowserRole(task.role) && browser ? browserSection(browser, { space: task.id, agentId, profile: egoProfile }) : []),
+    ...(work && isTestRole(task.role) && fresh ? uiSection(result.uis, { test: true }) : []),
     ...(task && task.kind !== 'demo' && isTestRole(task.role) ? testProgressRule(agentId, task, ['task', 'handoff', 'own'].includes(kind), tpl) : []),
   ].join('\n');
 }

@@ -1,6 +1,6 @@
 // 工具后 hook：会话绑定、浏览器守卫、ego-browser profile 分配
 
-import { isTestRole } from '../format.js';
+import { isBrowserRole } from '../format.js';
 import { changed, now, state } from './core.js';
 import { addHistory, findAgent, getTask } from './common.js';
 import { touch } from './workers.js';
@@ -40,8 +40,8 @@ export function browserGuard(session, action) {
   if (!agent || agent.status !== 'online') return {};
   const task = agent.currentTask && getTask(agent.currentTask);
   if (task && isDemo(task)) return {};
-  if (!isTestRole(task?.role ?? agent.role)) {
-    return { deny: `浏览器只给测试卡用，${task ? `${task.id} 是 ${task.role} 卡` : `你的角色是 ${agent.role}`}：自查只做编译、构建、跑项目已有的测试和代码审阅，不打开浏览器验证页面，也不为验证起服务做端到端。功能验证交给测试卡；提交时如实写验证到哪一步。确实需要看页面，用 ateam ask --as ${agent.id} 说明原因。` };
+  if (!isBrowserRole(task?.role ?? agent.role)) {
+    return { deny: `浏览器只给测试卡和界面设计卡用，${task ? `${task.id} 是 ${task.role} 卡` : `你的角色是 ${agent.role}`}：自查只做编译、构建、跑项目已有的测试和代码审阅，不打开浏览器验证页面，也不为验证起服务做端到端。功能验证交给测试卡；提交时如实写验证到哪一步。确实需要看页面，用 ateam ask --as ${agent.id} 说明原因。` };
   }
   if (action === 'use') return {};
   if (action === 'activate') {

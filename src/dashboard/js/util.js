@@ -249,7 +249,7 @@ export function agentLabel(id) {
   return name ? `${name}（${id}）` : id;
 }
 // 角色 → 颜色。常用名固定，其他按名字哈希，同一角色永远同一颜色
-const ROLE_FIXED = { frontend: 0, fe: 0, 前端: 0, backend: 1, be: 1, 后端: 1, test: 2, qa: 2, 测试: 2, product: 3, pm: 3, 产品: 3, architect: 4, arch: 4, 架构: 4, critic: 5, 审卡: 5, docs: 4, 文档: 4 };
+const ROLE_FIXED = { frontend: 0, fe: 0, 前端: 0, backend: 1, be: 1, 后端: 1, test: 2, qa: 2, 测试: 2, product: 3, pm: 3, 产品: 3, architect: 4, arch: 4, 架构: 4, ux: 3, ui: 3, design: 3, 设计: 3, critic: 5, 审卡: 5, docs: 4, 文档: 4 };
 export function roleStyle(role) {
   const key = String(role).trim().toLowerCase();
   let i = ROLE_FIXED[key];

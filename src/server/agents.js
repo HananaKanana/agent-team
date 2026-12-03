@@ -60,7 +60,7 @@ export function egoProfileList() {
 }
 
 // 菜单栏「启动 worker」可选的角色：标准角色 + 未完成的卡和在线 worker 用到的角色；缺人的标出来（与看板「worker」页一致）
-const STANDARD_ROLES = [['product', '产品'], ['architect', '架构'], ['frontend', '前端'], ['backend', '后端'], ['test', '测试'], ['critic', '审卡']];
+const STANDARD_ROLES = [['product', '产品'], ['architect', '架构'], ['ux', '设计'], ['frontend', '前端'], ['backend', '后端'], ['test', '测试'], ['critic', '审卡']];
 export function spawnRoles() {
   const st = store.state;
   const roles = new Map(STANDARD_ROLES.map(([key, label]) => [key, { role: key, label }]));

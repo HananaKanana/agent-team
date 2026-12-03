@@ -5,14 +5,16 @@
 //   sickn33/antigravity-awesome-skills：software-architecture
 // 按 ateam 的流程改写：开发卡不做功能验证，自查只到编译、既有测试和代码审阅。
 
-import { ARCH_DOC, designDocPath } from './design-doc.js';
+import { ARCH_DOC, designDocPath, uiDirPath } from './design-doc.js';
 
 const isRole = (re) => (role) => re.test(String(role ?? '').trim());
 export const isProductRole = isRole(/^(product|pm|产品)$/i);
 export const isArchitectRole = isRole(/^(architect|arch|架构)$/i);
+// 界面设计：出静态 HTML 设计稿，不改业务代码
+export const isUxRole = isRole(/^(ux|ui|design|designer|设计)$/i);
 const isTestLike = isRole(/^(test|qa|测试|critic|审卡)$/i);
-// 写代码的卡（附开发规范、跑提交检查）：测试、产品、架构、审卡以外的角色
-export const isDevRole = (role) => !isTestLike(role) && !isProductRole(role) && !isArchitectRole(role);
+// 写代码的卡（附开发规范、跑提交检查）：测试、产品、架构、设计、审卡以外的角色
+export const isDevRole = (role) => !isTestLike(role) && !isProductRole(role) && !isArchitectRole(role) && !isUxRole(role);
 const isFrontendRole = isRole(/^(frontend|fe|web|前端)$/i);
 const isBackendRole = isRole(/^(backend|be|server|后端)$/i);
 
@@ -200,4 +202,73 @@ export function checksSection(commands) {
     '',
     '写完可以先自己跑一遍。命令能读到环境变量 `ATEAM_CHANGED_FILES`（这张卡改动的文件，一行一个）和 `ATEAM_TASK_PATHS`（任务路径）。',
   ];
+}
+
+// ---------- 界面设计卡（ux）----------
+// 做法提炼自 ai-wear 的 T16（小岛风格设计稿）：只出能直接打开的静态 HTML，README 写给 leader 拆改版卡
+const uiReadme = (task) => `# ${task.title}
+
+给用户确认界面用的静态设计稿，直接用浏览器打开 \`index.html\` 就能看。这里只有设计稿，业务代码没动。
+
+## 每个画面
+
+| 画面 | 文件 | 画了什么（宽度、状态） | 对应现有文件 | 相对现状改了什么 |
+|---|---|---|---|---|
+
+## 要解决的问题逐条怎么解决
+
+| # | 问题 | 解决 | 落在哪个画面 |
+|---|---|---|---|
+
+## 需要后端或其他卡配合的地方
+
+没有就写「无」。有的话写清楚：缺什么字段或接口、不改的话只能怎么画（本稿按哪种画）、改的话要谁改什么，由 leader 决定要不要另开卡。
+
+## 设计规范落地
+
+用了项目里哪份主题令牌、圆角、字号、间距、动效、图标的约定。
+`;
+
+export function uxGuide(agentId, task, full) {
+  const dir = uiDirPath(task);
+  if (!full) return ['', `按修改意见改设计稿 \`${dir}/\`，只改意见涉及的画面；改完同步 \`${dir}/README.md\` 里对应的行。`];
+  return [
+    '',
+    '## 界面设计（这张卡的做法）',
+    '',
+    `这是界面设计卡：**只出设计稿，不改业务代码**（任务路径以外的改动不会被提交）。设计稿放在 \`${dir}/\`，用户确认后 leader 按 README 拆改版卡，前端照着还原、测试对照着验收。`,
+    '',
+    `1. **先看现状**：读需求说明和卡里列的现有页面代码（布局、公共组件、页面）、项目的主题令牌或样式变量文件、项目规则里的界面约定；再用下面「浏览器」一节指定的浏览器打开线上或本地页面看现状。浏览器只用来**看**：看现状、打开自己的设计稿核对，不提交表单、不改数据、不删东西。读完 \`ateam progress --as ${agentId} "看完现状：<主要问题一句话>"\`。`,
+    `2. **出静态 HTML 设计稿**：每个画面一个文件，另有 \`${dir}/index.html\` 目录页链接到全部画面。直接用浏览器打开就能看，不依赖构建、不起服务（可以用 CDN 上的库，或纯 HTML/CSS）。共用的样式放一个 css 文件，示意图片放 \`${dir}/img/\`（用纯色或很小的占位图，不放大文件）。`,
+    '3. **沿用项目的设计系统**：颜色、圆角、字号、间距只用项目已有的令牌（变量值照抄项目里的定义），不写裸色值，不另起一套风格。项目还没有设计系统的，先只出一个画面和一份令牌，`ateam ask` 请 leader 转给用户确认风格，再画其余画面。',
+    '4. **画全**：每个画面画桌面和手机（375px）两种宽度，桌面常见宽度下不横向溢出；加载中、空数据、出错、无权限这些状态也要画。假数据照真实形状写（长标题、长名字、多条数据），能看出截断和换行问题。',
+    '5. **只用现有的字段和操作**：页面上出现的字段、按钮都要能在现有接口和功能里找到。需要新字段、新接口才画得出来的，写进 README「需要后端或其他卡配合的地方」，给出两种做法（不改怎么画、改要改什么），本稿按哪种画写清楚，由 leader 决定；不要自己假设接口会有。',
+    '6. **让布局自己说话**：少写说明文字和提示语，靠分组、顺序、对齐、控件形态表达；操作收敛（主操作一个按钮，其余放进「更多」），状态不只靠颜色区分。设计稿页面上也不要写给开发看的注释，说明都写进 README。',
+    `7. **拿不准就问**：需求有两种理解、要在几种版式里替用户拍板、要合并或删减页面时，先 \`ateam ask --as ${agentId}\`，不要自己定。`,
+    `8. **README 写给 leader 拆卡用**：\`${dir}/README.md\` 照下面的模板写。「每个画面」表里「对应现有文件」写到具体路径（前端改版卡的路径就是这些文件，领卡时会自动贴出提到它的行）；需求里列了要解决的问题的，逐条写进第二张表。`,
+    `9. **自查后提交**：在浏览器里逐个打开 index.html 链到的画面，核对两种宽度都不溢出、没有裸色值、README 每个画面都有一行，再 \`ateam submit\`。提交说明列出画面清单和需要配合的地方。用户确认设计稿前，leader 不会派改版卡。`,
+    '',
+    'README 模板：',
+    '',
+    '```markdown',
+    uiReadme(task).trimEnd(),
+    '```',
+  ];
+}
+
+// 前端卡、测试卡：同一个需求的界面设计稿
+export function uiSection(uis, { full = true, test = false } = {}) {
+  if (!uis?.length) return [];
+  const pending = uis.some((u) => u.status !== 'approved');
+  const out = ['', '## 界面设计稿', ''];
+  for (const u of uis) {
+    out.push(`- ${u.id}《${u.title}》：\`${u.dir}/\`（目录页 \`${u.dir}/index.html\`，说明 \`${u.dir}/README.md\`，${DESIGN_STATUS[u.status] ?? u.status}）`);
+    if (full && !test && u.excerpt) out.push('', '### 设计稿里和这张卡有关的部分', '', u.excerpt, '');
+  }
+  if (test) {
+    out.push('', '验收时对照设计稿：版式、层级、两种宽度、各种状态和设计稿一致；不一致的写进报告，注明对应设计稿哪个画面。');
+  } else {
+    out.push('', `**照设计稿还原**：版式、层级、间距、颜色令牌和各种状态以设计稿为准，动手前直接读设计稿的 HTML 源码和 README（开发卡不开浏览器）。设计稿画不出的细节照项目已有写法；设计稿行不通或和接口对不上，先 \`ateam ask\`，不要自己另设计一套。${pending ? '设计稿还没通过，以最新内容为准，有变动 leader 会通知。' : ''}`);
+  }
+  return out;
 }

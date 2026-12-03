@@ -9,6 +9,7 @@ import { renderDrawer } from './drawer.js';
 export const STANDARD_ROLES = [
   { key: 'product', label: '产品', what: '编写产品文档，不涉及代码' },
   { key: 'architect', label: '架构', what: '编写架构设计文档，不涉及代码' },
+  { key: 'ux', label: '设计', what: '出界面设计稿，不涉及代码' },
   { key: 'frontend', label: '前端', what: '页面和交互' },
   { key: 'backend', label: '后端', what: '接口和数据' },
   { key: 'test', label: '测试', what: '按验收标准测试并编写报告' },

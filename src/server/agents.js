@@ -63,7 +63,7 @@ export function egoProfileList() {
 // 这个角色在哪个平台启动：设置里「改用 Claude Code」的角色走 claude，其余走默认平台
 export function platformFor(role) {
   const cfg = store.config();
-  return cfg.claudeRoles.includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : cfg.spawnPlatform;
+  return cfg.claudeSpawn && cfg.claudeRoles.includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : cfg.spawnPlatform;
 }
 // 启动参数：explicit 是用户当场选的平台（不退回）；按设置走的 Claude Code 本机没装时退回默认平台
 export function spawnOptions(role, explicit = null) {

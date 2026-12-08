@@ -29,7 +29,7 @@ DeepSeek Harness / WorkBuddy 的模型做架构设计、界面设计这类关键
 
 ### 设置
 
-- 新增 `claudeRoles`：角色列表，默认 `architect`、`ux`。任何角色都可以勾。
+- 新增总开关 `claudeSpawn`（默认关）和 `claudeRoles`：开关打开后才显示角色选择、才生效；角色默认 `architect`、`ux`，任何角色都可以选。
 - 没装 Claude Code（找不到 `claude` 命令）时：用户手动选 Claude Code 启动的，直接报错；按设置自动走的（看板主按钮、菜单栏、leader、换会话），退回默认平台启动，并在结果里说明「没有找到 Claude Code，已改用 X」。这样默认勾了架构和设计也不会让没装 Claude 的用户启动失败。
 - 看板「设置」里放在「启动 worker 的平台」下面：标题「以下角色改用 Claude Code」，内容是标准角色（产品、架构、设计、前端、后端、测试、审卡）的勾选块，再加一个输入框填自定义角色。不显示模型。
 - 原「启动 worker 的平台」改叫默认平台，说明文字相应改短。

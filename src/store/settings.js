@@ -20,7 +20,8 @@ const SETTINGS = {
   // 自动启动 worker：leader 能不能自己 ateam spawn（看板上的按钮不受限），以及在哪个平台里开
   leaderSpawn: { type: 'bool', def: () => false },
   spawnPlatform: { type: 'choice', options: ['dsh', 'workbuddy'], def: () => 'dsh' },
-  // 这些角色改在 Claude Code 里启动（看板按钮、菜单栏、leader 自动启动、换会话都按它）。默认架构和界面设计
+  // 部分角色改在 Claude Code 里启动（看板按钮、菜单栏、leader 自动启动、换会话都按它）：总开关默认关，打开后默认架构和界面设计
+  claudeSpawn: { type: 'bool', def: () => false },
   claudeRoles: { type: 'roles', def: () => ['architect', 'ux'] },
   // leader 自动启动的上限：同时在线的 worker 到这个数就不让 leader 再开（用户自己开不受限）。0 表示不限
   maxWorkers: { type: 'int', min: 0, max: 50, def: () => 5 },

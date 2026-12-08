@@ -27,7 +27,7 @@ const PLATFORMS = { dsh: 'DeepSeek Harness', workbuddy: 'WorkBuddy', claude: 'Cl
 // 这个角色按设置在哪个平台启动（同服务端 platformFor）
 export function platformOf(role) {
   const cfg = data.config ?? {};
-  return (cfg.claudeRoles ?? []).includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : (cfg.spawnPlatform ?? 'dsh');
+  return cfg.claudeSpawn && (cfg.claudeRoles ?? []).includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : (cfg.spawnPlatform ?? 'dsh');
 }
 export const platformLabel = (role) => PLATFORMS[platformOf(role)];
 async function startSpawn(role, taskId, platform = null) {

@@ -9,6 +9,7 @@ import { syncSettings } from './sync.js';
 import { markRelated } from './search.js';
 import { openConfirm } from './dialogs.js';
 import { poll } from './app.js';
+import { STANDARD_ROLES } from './spawn.js';
 
 // 改一项存一项。数字框在失去焦点或回车时保存；正在输入时轮询不重画面板（见 renderHelper）。
 const SETTING_ITEMS = [
@@ -16,7 +17,8 @@ const SETTING_ITEMS = [
   { key: 'idleMin', type: 'num', label: '空闲申请下线时长（分钟）', hint: 'worker 空闲超过该时长后直接下线，避免空等消耗 token。该角色还有等待依赖的任务、有需求正在拆分任务，或它是需保留的最后一个时，改为向 leader 申请下线；leader 未连接时直接下线（开启「每个角色至少保留一个 worker」时，该角色的最后一个除外）。只剩暂停领取或依赖未完成的任务时也算空闲。' },
   { key: 'leaseMin', type: 'num', label: '无响应判定时长（分钟）', hint: '持有任务的 worker 超过该时长无活动时，弹窗请求确认其状态；空闲 worker 直接判定为离线。活动从最后一次调用 ateam 或工具调用（已安装 hook 时）算起；执行耗时命令前已报备的 worker 不受影响。' },
   { key: 'leaderSpawn', type: 'bool', label: '允许 leader 自动启动 worker', hint: '开启后，某一角色有待领取的任务但没有在线 worker 时，leader 可自行在下方选择的平台中启动 worker。关闭时 leader 只会提醒你；「worker」页的「启动」按钮不受此项限制。' },
-  { key: 'spawnPlatform', type: 'choice', options: [['dsh', 'DeepSeek Harness'], ['workbuddy', 'WorkBuddy']], label: '启动 worker 的平台', hint: '「worker」页的「启动」按钮和 leader 的自动启动都在该平台中新建会话。DeepSeek Harness 需先在「安装」页安装 hook（含启动插件）。WorkBuddy 会被切到前台并自动填入提示词，自动发送需要在「系统设置 → 隐私与安全性 → 辅助功能」中允许运行 ateam serve 的终端，否则需手动按回车。' },
+  { key: 'spawnPlatform', type: 'choice', options: [['dsh', 'DeepSeek Harness'], ['workbuddy', 'WorkBuddy']], label: '启动 worker 的平台', hint: '「worker」页的「启动」按钮和 leader 的自动启动默认在该平台中新建会话（下方勾选的角色除外；「启动」右侧的箭头可临时改用其他平台）。DeepSeek Harness 需先在「安装」页安装 hook（含启动插件）。WorkBuddy 会被切到前台并自动填入提示词，自动发送需要在「系统设置 → 隐私与安全性 → 辅助功能」中允许运行 ateam serve 的终端，否则需手动按回车。' },
+  { key: 'claudeRoles', type: 'roles', label: '以下角色改用 Claude Code', hint: '勾选的角色在新的终端窗口中启动 Claude Code，「启动」按钮、菜单栏、leader 的自动启动和换新会话均按此执行；未安装 Claude Code 时改用上方平台。Claude Code 的 worker 与 leader 共用同一份订阅额度。' },
   { key: 'maxWorkers', type: 'int', min: 0, label: '同时在线 worker 上限', hint: 'leader 自动启动 worker 时，在线 worker（含刚启动、尚未加入的）达到该数量后不再启动，避免过多 worker 同时消耗额度。「worker」页的「启动」按钮不受限制，超出时仅作提示。设为 0 表示不限。' },
   { key: 'rotateCtx', type: 'int', min: 0, label: '换新会话的上下文阈值（万 token）', hint: 'worker 连续在同一会话中处理多张任务时，先前的对话会保留在上下文中，此后每次调用都需重新读入，单张任务的消耗随之上升。worker 最近一次调用读入的上下文超过该值时，当前任务通过后不再领取新任务并下线，服务随即在上方选择的平台中启动一个同角色的新 worker 继续处理（该角色暂无可领取的任务时不启动）。仅适用于 DeepSeek Harness 和 Claude Code 的 worker；WorkBuddy 没有本机用量记录，不受影响。设为 0 表示不换。' },
   { key: 'testBrowser', type: 'choice', options: [['platform', '平台自带'], ['ego', 'ego-browser']], label: '测试用的浏览器', hint: 'test worker 测试和预演、ux worker 查看现状页面时使用的浏览器，派发测试卡时写入任务说明，worker 按此使用。「平台自带」：DeepSeek Harness 使用 dsh-cdp，WorkBuddy 使用其自带的 Chrome 插件。「ego-browser」：两个平台均使用 ego lite 浏览器（需先安装，见「安装」页）。演播按预演时记录的工具执行，更换浏览器后需重新预演。' },
@@ -66,6 +68,22 @@ function egoProfilesSetting() {
     el('span', { class: 'hint' }, status, info.error ? ` ${info.error}` : ''),
     el('span', { class: 'hint' }, '各 profile 的 Cookie 和登录状态相互独立。test worker 领取测试卡或开始预演、演播时，自动分配一个未被占用的 profile 供其独占：优先沿用该 worker 或该任务上次使用的 profile；任务提交、作废、收回或 worker 离线后释放；全部被占用时使用默认 profile，并在任务说明中提示可能互相挤下线。ego 未提供新建 profile 的接口：如需增加，请在 ego lite 中新建 profile 并以 ateam 开头命名（如 ateam4），然后点击「刷新」。')));
 }
+// 角色多选：标准角色是勾选块，自定义角色写在后面的输入框里（空格或逗号分隔）
+function rolesSetting(it, value) {
+  const std = new Set(STANDARD_ROLES.map((r) => r.key));
+  const picked = new Set(value);
+  const extra = el('input', { type: 'text', class: 'setting-text role-extra', placeholder: '其他角色', spellcheck: 'false' });
+  extra.value = value.filter((r) => !std.has(r)).join(' ');
+  const save = () => saveSetting(it.key, [...STANDARD_ROLES.filter((r) => picked.has(r.key)).map((r) => r.key), ...extra.value.split(/[\s,，、]+/).filter(Boolean)]);
+  extra.addEventListener('click', (e) => e.stopPropagation());
+  extra.addEventListener('change', save);
+  const chips = STANDARD_ROLES.map((r) => el('button', {
+    type: 'button', class: `role-chip${picked.has(r.key) ? ' on' : ''}`, 'aria-pressed': String(picked.has(r.key)),
+    onclick: (e) => { e.stopPropagation(); picked.has(r.key) ? picked.delete(r.key) : picked.add(r.key); save(); },
+  }, r.label));
+  return el('div', { class: 'setting setting-block' }, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, it.hint)),
+    el('div', { class: 'role-chips' }, chips, extra));
+}
 export async function saveSetting(key, value) {
   try {
     const res = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ [key]: value }) });
@@ -93,6 +111,8 @@ export function settingsPage() {
         input.addEventListener('change', () => saveSetting(it.key, input.value));
         // Windows 版只支持 ego-browser（服务端也按 ego 处理）
         if (it.key === 'testBrowser' && data.platform === 'win32') input.disabled = true;
+      } else if (it.type === 'roles') {
+        return rolesSetting(it, cfg[it.key] ?? []);
       } else if (it.type === 'text') {
         input = el('textarea', { class: 'setting-text setting-area', rows: '4', spellcheck: 'false', placeholder: it.placeholder || '' });
         input.value = String(cfg[it.key] ?? '');

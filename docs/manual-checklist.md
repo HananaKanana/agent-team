@@ -165,6 +165,13 @@
 10. [ ] 打开一张待领取的卡，详情「分配 worker」标题右侧有「启动」按钮，效果和「帮助 → worker」里该角色的「启动」相同；启动后的提示显示在提示词下方，两处同步；成功提示约 10 秒后自动消失，出错提示约 30 秒后消失，不用刷新页面
 11. [ ] 「设置」里有「换新会话的上下文阈值（万 token）」，默认 15；DeepSeek Harness worker 连做几张卡、上下文超过阈值后约 1 分钟，它的卡片标「完成后换新会话」（悬停显示上下文约多少万）；它的卡在 review 期间不受影响，打回仍由它改
 12. [ ] 上一条的卡通过后：这个 worker 收到「已下线（换新会话）」并结束，不再领卡；该角色还有可领取的卡时，服务在设置的平台里自动开一个同角色的新 worker（不需要开「允许 leader 自动启动 worker」），新 worker 领到下一张卡；没有可领取的卡时不开；`.ateam/serve.log` 有一行说明；阈值设为 0 后不再换；WorkBuddy 的 worker 和审卡 worker 不换
+13. [ ] 「设置」里「以下角色改用 Claude Code」默认勾着「架构」「设计」，可增减标准角色、在「其他角色」框里填自定义角色；「worker」页这些角色旁标「Claude Code」，菜单栏「启动 worker」子菜单里这些角色后面带「· Claude Code」
+14. [ ] 点架构或设计的「启动」：弹出一个新的「终端」窗口，在项目目录运行 claude 并发出「使用 ateam-worker skill，角色 X」，worker 加入看板；第一次时系统询问是否允许控制「终端」，拒绝后按钮旁提示去「自动化」里开权限；ux worker 在「测试用的浏览器」为平台自带时带 --chrome
+15. [ ] 上一条的 Claude Code worker：调用 ateam 命令和读写文件不弹确认，其他命令在终端里询问；它在前台读 ateam wait 的后台输出被 hook 拦下；非 ux / test 卡用 Claude in Chrome 被拒绝；同目录里的 leader 不受这些 hook 影响（`~/.claude/settings.json` 和项目的 `.claude/settings.json` 没有被改）；`.ateam/claude-worker.json` 不出现在 git status 里
+16. [ ] 「启动」右侧的箭头：弹出 DeepSeek Harness / WorkBuddy / Claude Code 三项，当前默认的那项打勾；选哪项就这一次在哪个平台启动，设置不变；点别处菜单关闭
+17. [ ] 本机找不到 claude 命令时：按设置自动走的启动（主按钮、菜单栏、leader 的 ateam spawn、换新会话）改用默认平台，提示「没有找到 Claude Code（claude 命令），已改用 X」；用箭头当场选 Claude Code 的直接报错
+18. [ ] leader 的 `ateam spawn --role architect` 按设置在 Claude Code 中启动，输出写「已新开终端窗口，在 Claude Code 中发出…」；Claude Code 的 worker 上下文超过阈值后同样换新会话，新会话仍在 Claude Code 中开
+19. [ ] Windows：架构的「启动」弹出新的命令提示符窗口运行 claude，中文提示词显示正常
 
 ## 直接回复 worker
 

@@ -377,6 +377,9 @@ function browserAction(payload) {
   if (name === 'mcp__browser__tab_focus') return 'activate';
   if (name === 'mcp__browser__tabs_new') return 'open';
   if (name.startsWith('mcp__browser__')) return 'use';
+  // Claude in Chrome（Claude Code 的 worker）：没有切到前台的工具，新开标签页算 open
+  if (name === 'mcp__claude-in-chrome__tabs_create_mcp') return 'open';
+  if (name.startsWith('mcp__claude-in-chrome__')) return 'use';
   if (!/^(bash|shell)$/i.test(name)) return null;
   const command = String(input.command ?? '');
   if (ONLY_MENTIONS.test(command)) return null;
@@ -933,9 +936,11 @@ const commands = {
   async spawn({ flags }) {
     const role = requireArg(flags.role, '角色', 'ateam spawn --role frontend');
     const out = await request('POST', '/api/spawn', { role, name: flags.name });
-    const where = out.platform === 'dsh' ? 'DeepSeek Harness' : 'WorkBuddy';
-    if (!out.sent) return `已在 ${where} 中填好「${out.text}」。${out.note ?? ''}`;
-    return `已在 ${where} 中新开会话${out.sessionId ? `（${out.sessionId}）` : ''}并发出「${out.text}」。worker 加入后看板会显示它。${out.inWorkspace ? '' : '\n注意：DeepSeek Harness 里没有这个项目的工作区，会话不会列在左侧的项目名下面。'}`;
+    const where = { dsh: 'DeepSeek Harness', workbuddy: 'WorkBuddy', claude: 'Claude Code' }[out.platform] ?? out.platform;
+    if (out.platform === 'claude') return `已新开终端窗口，在 Claude Code 中发出「${out.text}」。worker 加入后看板会显示它。${out.note ? `\n${out.note}` : ''}`;
+    const notice = out.notice ? `${out.notice}\n` : '';
+    if (!out.sent) return `${notice}已在 ${where} 中填好「${out.text}」。${out.note ?? ''}`;
+    return `${notice}已在 ${where} 中新开会话${out.sessionId ? `（${out.sessionId}）` : ''}并发出「${out.text}」。worker 加入后看板会显示它。${out.inWorkspace ? '' : '\n注意：DeepSeek Harness 里没有这个项目的工作区，会话不会列在左侧的项目名下面。'}`;
   },
 
   async message({ flags, positional }) {

@@ -3,7 +3,8 @@
 import { execFile } from 'node:child_process';
 import { runDoctor } from '../doctor.js';
 import { WIN } from '../install.js';
-import { spawnWorker } from '../spawn.js';
+import { PLATFORM_LABEL, spawnWorker } from '../spawn.js';
+import { isBrowserRole } from '../format.js';
 import { layout, root, store } from './context.js';
 import { installInfo } from './install-info.js';
 import { pushSoon } from './live.js';
@@ -59,6 +60,21 @@ export function egoProfileList() {
   return egoProfiles.list;
 }
 
+// 这个角色在哪个平台启动：设置里「改用 Claude Code」的角色走 claude，其余走默认平台
+export function platformFor(role) {
+  const cfg = store.config();
+  return cfg.claudeRoles.includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : cfg.spawnPlatform;
+}
+// 启动参数：explicit 是用户当场选的平台（不退回）；按设置走的 Claude Code 本机没装时退回默认平台
+export function spawnOptions(role, explicit = null) {
+  const cfg = store.config();
+  const platform = explicit ?? platformFor(role);
+  const fallback = !explicit && platform === 'claude' ? cfg.spawnPlatform : null;
+  // Claude Code 上的界面设计、测试卡用「平台自带」浏览器时开 Claude in Chrome
+  const browser = platform === 'claude' && cfg.testBrowser === 'platform' && isBrowserRole(role);
+  return { platform, fallback, browser };
+}
+
 // 菜单栏「启动 worker」可选的角色：标准角色 + 未完成的卡和在线 worker 用到的角色；缺人的标出来（与看板「worker」页一致）
 const STANDARD_ROLES = [['product', '产品'], ['architect', '架构'], ['ux', '设计'], ['frontend', '前端'], ['backend', '后端'], ['test', '测试'], ['critic', '审卡']];
 export function spawnRoles() {
@@ -70,9 +86,9 @@ export function spawnRoles() {
   const online = st.agents.filter((a) => a.status === 'online');
   const platform = store.config().spawnPlatform;
   return {
-    platform: platform === 'workbuddy' ? 'WorkBuddy' : 'DeepSeek Harness',
-    // 缺人的排前面
-    roles: [...roles].map(([k, r]) => ({ ...r, needed: needs.has(k), online: online.filter((a) => a.role.trim().toLowerCase() === k).length })).sort((a, b) => b.needed - a.needed),
+    platform: PLATFORM_LABEL[platform],
+    // 缺人的排前面；不在默认平台启动的角色带上平台名
+    roles: [...roles].map(([k, r]) => ({ ...r, platform: PLATFORM_LABEL[platformFor(k)], needed: needs.has(k), online: online.filter((a) => a.role.trim().toLowerCase() === k).length })).sort((a, b) => b.needed - a.needed),
   };
 }
 
@@ -108,6 +124,6 @@ export function rotateSpawn(role, oldId, ctx) {
   console.log(`${oldId} 上下文约 ${ctx} 万 token，已下线换新会话${waiting ? `，正在启动新的 ${role} worker` : `；${role} 暂时没有能领的卡，不启动新 worker`}`);
   if (!waiting) return;
   spawnTimes.push(Date.now());
-  spawnWorker({ root, role, platform: store.config().spawnPlatform })
+  spawnWorker({ root, role, ...spawnOptions(role) })
     .catch((err) => console.log(`启动新的 ${role} worker 失败：${err?.message ?? err}`));
 }

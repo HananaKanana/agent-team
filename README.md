@@ -219,7 +219,8 @@ myapp/   ← 在这里运行 ateam serve（它本身不是仓库也行）
 
 三种开法，效果一样：
 
-- **看板上点「启动」**：「帮助 → worker」页每个角色旁有「启动」按钮，在「设置 → 启动 worker 的平台」选的平台（DeepSeek Harness 或 WorkBuddy）里新开会话并发好提示词。菜单栏项目子菜单里的「启动 worker」相同，缺人的角色排在最前。
+- **看板上点「启动」**：「帮助 → worker」页每个角色旁有「启动」按钮，在「设置 → 启动 worker 的平台」选的平台（DeepSeek Harness 或 WorkBuddy）里新开会话并发好提示词。按钮右边的箭头可以这一次改用别的平台（含 Claude Code），不改设置。菜单栏项目子菜单里的「启动 worker」按设置走，缺人的角色排在最前。
+- **关键角色用 Claude Code**：「设置 → 以下角色改用 Claude Code」勾选的角色（默认架构、设计）不在上面的平台里开，而是新开一个「终端」窗口运行 `claude`，看板按钮、菜单栏、leader 自动启动、换新会话都这样。ateam 的 hook 用 `--settings` 只给这个 worker 会话（文件在 `.ateam/claude-worker.json`，不提交），不影响同目录里的 leader；ateam 命令和读写文件不再逐条确认，其他命令照常在终端里问你。第一次会请求「控制终端」的权限（「系统设置 → 隐私与安全性 → 自动化」）。没装 Claude Code 时自动改用上面的平台。Claude Code 的 worker 和 leader 用同一份订阅额度。
 - **leader 自动开**：设置里打开「允许 leader 自动启动 worker」后，某个角色有卡没人领时 leader 自己开（受「同时在线 worker 上限」限制）。
 - **手动开**：开 DeepSeek Harness 或 WorkBuddy 窗口，**工作目录选同一个项目**，按角色说：
 
@@ -363,7 +364,7 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 |---|---|---|
 | worker | 空闲申请下线时长：worker 空闲多久后下线（见「活都干完了，让 worker 收工」） | 3 分钟 |
 | | 无响应判定时长：手上有任务的 worker 多久没动静弹框问你，空闲的直接算掉线 | 15 分钟 |
-| | 允许 leader 自动启动 worker；启动 worker 的平台（DeepSeek Harness / WorkBuddy）；同时在线 worker 上限（只限 leader 自动启动，0 为不限） | 关；DeepSeek Harness；5 |
+| | 允许 leader 自动启动 worker；启动 worker 的平台（DeepSeek Harness / WorkBuddy）；以下角色改用 Claude Code；同时在线 worker 上限（只限 leader 自动启动，0 为不限） | 关；DeepSeek Harness；架构、设计；5 |
 | | 换新会话的上下文阈值：worker 读入的上下文超过它时，手上的卡通过后换一个新会话接着领（0 为不换） | 15 万 token |
 | | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用 | 平台自带 |
 | | 每个角色至少保留一个 worker：最后一个下线要你同意 | 开 |

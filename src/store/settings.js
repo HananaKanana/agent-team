@@ -20,6 +20,8 @@ const SETTINGS = {
   // 自动启动 worker：leader 能不能自己 ateam spawn（看板上的按钮不受限），以及在哪个平台里开
   leaderSpawn: { type: 'bool', def: () => false },
   spawnPlatform: { type: 'choice', options: ['dsh', 'workbuddy'], def: () => 'dsh' },
+  // 这些角色改在 Claude Code 里启动（看板按钮、菜单栏、leader 自动启动、换会话都按它）。默认架构和界面设计
+  claudeRoles: { type: 'roles', def: () => ['architect', 'ux'] },
   // leader 自动启动的上限：同时在线的 worker 到这个数就不让 leader 再开（用户自己开不受限）。0 表示不限
   maxWorkers: { type: 'int', min: 0, max: 50, def: () => 5 },
   // test worker 测试和预演用哪个浏览器：platform = 平台自带（DSH 用 dsh-cdp，WorkBuddy 用自带 Chrome 插件），ego = ego-browser。
@@ -56,6 +58,13 @@ export function setSettings(patch = {}) {
     if (spec.type === 'text') {
       if (typeof value !== 'string' || value.length > 4000) throw new AteamError('INVALID', `${key} 必须是不超过 4000 字的文本。`);
       state.settings[key] = value.split(/\r?\n/).map((l) => l.trimEnd()).join('\n').trim();
+      continue;
+    }
+    if (spec.type === 'roles') {
+      const list = Array.isArray(value) ? value : String(value).split(/[\s,，、]+/);
+      const roles = [...new Set(list.map((r) => String(r).trim().toLowerCase()).filter(Boolean))];
+      if (roles.length > 30 || roles.some((r) => !/^[a-z0-9_-]{1,40}$/.test(r))) throw new AteamError('INVALID', '角色只能包含字母、数字、- 和 _，比如 architect。');
+      state.settings[key] = roles;
       continue;
     }
     if (spec.type === 'choice') {

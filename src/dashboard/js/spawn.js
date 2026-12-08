@@ -23,26 +23,52 @@ function rerenderSpawn() {
   renderHelper(true);
   if (view.task) renderDrawer();
 }
-export const platformLabel = () => ((data.config?.spawnPlatform ?? 'dsh') === 'workbuddy' ? 'WorkBuddy' : 'DeepSeek Harness');
+const PLATFORMS = { dsh: 'DeepSeek Harness', workbuddy: 'WorkBuddy', claude: 'Claude Code' };
+// 这个角色按设置在哪个平台启动（同服务端 platformFor）
+export function platformOf(role) {
+  const cfg = data.config ?? {};
+  return (cfg.claudeRoles ?? []).includes(String(role ?? '').trim().toLowerCase()) ? 'claude' : (cfg.spawnPlatform ?? 'dsh');
+}
+export const platformLabel = (role) => PLATFORMS[platformOf(role)];
+async function startSpawn(role, taskId, platform = null) {
+  if (spawnState.busy) return;
+  clearTimeout(spawnTimer);
+  spawnState = { role, taskId, busy: true, msg: '', error: false };
+  rerenderSpawn();
+  const out = await post('/api/spawn', { role, by: 'user', ...(platform ? { platform } : {}) });
+  const where = PLATFORMS[out.platform] ?? platformLabel(role);
+  const done = out.platform === 'claude' ? '已在新的终端窗口中启动 Claude Code' : `已在 ${where} 中新建会话`;
+  spawnState = out.ok
+    ? { role, taskId, busy: false, msg: (out.notice ?? '') + (out.sent ? `${done}，worker 加入后将显示在下方「在线 worker」中。` : (out.note || '已填入提示词，请在对应窗口中按回车发送。')) + (out.over ? `当前在线 worker 将达 ${out.count} 个，已超过设定的上限（${out.max} 个）。` : ''), error: false }
+    : { role, taskId, busy: false, msg: out.message || '启动失败。', error: true };
+  rerenderSpawn();
+  // 提示过一会儿自动消失：成功的 10 秒，出错的 30 秒（留时间看清原因）
+  spawnTimer = setTimeout(() => { spawnState = { role: null, busy: false, msg: '', error: false }; rerenderSpawn(); }, spawnState.error ? 30000 : 10000);
+}
+// 「启动」右边的箭头：这次换个平台启动，不改设置。用卡片右键菜单的浮层，点别处关闭
+function openPlatformMenu(role, taskId, anchor) {
+  const m = document.getElementById('card-menu');
+  const def = platformOf(role);
+  m.replaceChildren(el('div', { class: 'ctx-group' }, `启动 ${role} worker`),
+    Object.entries(PLATFORMS).map(([key, label]) => el('button', {
+      role: 'menuitem',
+      onclick: (e) => { e.stopPropagation(); m.hidden = true; m.replaceChildren(); startSpawn(role, taskId, key); },
+    }, icon(key === def ? 'tick' : 'play'), el('span', { class: 't' }, label))));
+  m.hidden = false;
+  const a = anchor.getBoundingClientRect();
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(8, Math.min(a.right - r.width, innerWidth - r.width - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(a.bottom + 4, innerHeight - r.height - 8))}px`;
+  m.querySelector('button')?.focus();
+}
 // taskId：从任务详情里点的。worker 加入后很快就领走这张卡，「分配 worker」一节随之消失，提示要换个地方留着
 export function spawnButton(role, taskId = null) {
   const mine = spawnState.role === role ? spawnState : { busy: false };
-  const start = async (e) => {
-    e.stopPropagation();
-    if (spawnState.busy) return;
-    clearTimeout(spawnTimer);
-    spawnState = { role, taskId, busy: true, msg: '', error: false };
-    rerenderSpawn();
-    const out = await post('/api/spawn', { role, by: 'user' });
-    spawnState = out.ok
-      ? { role, taskId, busy: false, msg: (out.sent ? `已在 ${platformLabel()} 中新建会话，worker 加入后将显示在下方「在线 worker」中。` : (out.note || '已填入提示词，请在对应窗口中按回车发送。')) + (out.over ? `当前在线 worker 将达 ${out.count} 个，已超过设定的上限（${out.max} 个）。` : ''), error: false }
-      : { role, taskId, busy: false, msg: out.message || '启动失败。', error: true };
-    rerenderSpawn();
-    // 提示过一会儿自动消失：成功的 10 秒，出错的 30 秒（留时间看清原因）
-    spawnTimer = setTimeout(() => { spawnState = { role: null, busy: false, msg: '', error: false }; rerenderSpawn(); }, spawnState.error ? 30000 : 10000);
-  };
-  return el('button', { class: 'btn ghost sm spawn-btn', disabled: mine.busy, title: `在 ${platformLabel()} 中新建会话并自动发送下方提示词（平台可在「设置」中切换）`, onclick: start },
+  const main = el('button', { class: 'btn ghost sm spawn-btn', disabled: mine.busy, title: `在 ${platformLabel(role)} 中新建会话并自动发送下方提示词`, onclick: (e) => { e.stopPropagation(); startSpawn(role, taskId); } },
     icon('play'), mine.busy ? '启动中…' : '启动');
+  const more = el('button', { class: 'btn ghost sm spawn-btn spawn-more', disabled: mine.busy, title: '选择本次启动的平台', 'aria-label': '选择本次启动的平台', onclick: (e) => { e.stopPropagation(); openPlatformMenu(role, taskId, more); } },
+    icon('chev-down'));
+  return el('span', { class: 'spawn-split' }, main, more);
 }
 export function spawnMessage(role) {
   if (spawnState.role !== role || !spawnState.msg) return null;

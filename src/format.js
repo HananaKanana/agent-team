@@ -275,7 +275,7 @@ export function browserSection(choice, { space, agentId, demo = false, profile =
       '',
       '## 浏览器：ego-browser',
       '',
-      `用户在看板设置里选了 **ego-browser**。这次**只用 ego-browser**，不用 dsh-cdp，也不用 WorkBuddy 自带的浏览器插件。`,
+      `用户在看板设置里选了 **ego-browser**。这次**只用 ego-browser**，不用 dsh-cdp、WorkBuddy 自带的浏览器插件或 Claude in Chrome。`,
       '1. 开工前先加载 **ego-browser skill**（平台里没装这个 skill 就运行 `ego-browser skill` 命令看同一份指南），按指南操作（脚本用 `ego-browser nodejs` 运行）。命令找不到就 `ateam ask` 请用户安装 ego lite（' + EGO_URL + '，装好后会自己把 skill 链接好），不要换别的浏览器。',
       own
         ? `2. 这张卡只用一个 TaskSpace：\`${spaceCall}\`，掉线重来也用这个名字和参数接着用；换页面在同一个页面里 \`goto\`，不要每个地址新开页面。`
@@ -291,7 +291,7 @@ export function browserSection(choice, { space, agentId, demo = false, profile =
     '',
     '## 浏览器：平台自带',
     '',
-    '用户在看板设置里选了**平台自带的浏览器工具**：DeepSeek Harness 用 dsh-cdp（连接和自检见 `browser-cdp-setup` skill），WorkBuddy 用它自带的 Chrome 插件。这次**不要用 ego-browser**，即使它的 skill 说优先用它。',
+    '用户在看板设置里选了**平台自带的浏览器工具**：DeepSeek Harness 用 dsh-cdp（连接和自检见 `browser-cdp-setup` skill），WorkBuddy 用它自带的 Chrome 插件，Claude Code 用 Claude in Chrome（`mcp__claude-in-chrome__*`，只用 `tabs_create_mcp` 开一个自己的标签页，之后在里面 `navigate`）。这次**不要用 ego-browser**，即使它的 skill 说优先用它。',
     FOREIGN_BROWSER('上面指定的浏览器工具', agentId),
   ];
 }
@@ -304,7 +304,7 @@ function recordedTool(script) {
 }
 
 // 非测试卡：自查只做编译、构建、既有测试和代码审阅，浏览器只给测试卡用（hook 也会拦）
-const DEV_NO_BROWSER = '自查只做编译、构建、跑项目已有的测试和代码审阅；**不要打开浏览器验证页面**（dsh-cdp、chrome-agent.sh、ego-browser、WorkBuddy 的浏览器工具都不用，会被 hook 拒绝），也不为了验证去起服务、用 curl 或脚本做端到端。功能验证由测试卡在浏览器里做；提交时如实写验证到哪一步。';
+const DEV_NO_BROWSER = '自查只做编译、构建、跑项目已有的测试和代码审阅；**不要打开浏览器验证页面**（dsh-cdp、chrome-agent.sh、ego-browser、WorkBuddy 的浏览器工具、Claude in Chrome 都不用，会被 hook 拒绝），也不为了验证去起服务、用 curl 或脚本做端到端。功能验证由测试卡在浏览器里做；提交时如实写验证到哪一步。';
 
 function footer(agentId, task, kind, tpl, browser, egoProfile, result = {}) {
   const work = task && task.kind !== 'demo';
@@ -376,7 +376,7 @@ export function formatWait(result, agentId, waiting, round = 0, timeout) {
       ...(timeout ? [
         `请立即用和这次相同的方式运行下一轮：ateam wait --as ${agentId} --timeout ${timeout} --round ${next}。后台运行时启动后立刻结束本轮，收到完成通知时才读输出。`,
       ] : [
-        `如果你的 bash 工具有 run_in_background 参数（DeepSeek Harness、WorkBuddy 都有）：后台运行 ateam wait --as ${agentId} --timeout 1800 --round ${next}，然后立刻结束本轮，不要读取或等待后台输出，收到完成通知时才读。不要再前台循环。`,
+        `如果你的 bash 工具有 run_in_background 参数（DeepSeek Harness、WorkBuddy、Claude Code 都有）：后台运行 ateam wait --as ${agentId} --timeout 1800 --round ${next}，然后立刻结束本轮，不要读取或等待后台输出，收到完成通知时才读。不要再前台循环。`,
         `没有这个参数才前台运行：ateam wait --as ${agentId} --round ${next}`,
       ]),
       '',

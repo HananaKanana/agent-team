@@ -364,6 +364,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
                         let role = r["role"] as? String ?? ""
                         var text = role
                         if let label = r["label"] as? String { text += " · \(label)" }
+                        // 不在默认平台启动的角色（设置里改用 Claude Code 的）标出平台
+                        if let plat = r["platform"] as? String, plat != (st.spawn["platform"] as? String ?? "") { text += " · \(plat)" }
                         if (r["needed"] as? Bool) == true { text += "（缺少 worker）" }
                         let n = (r["online"] as? NSNumber)?.intValue ?? 0
                         if n > 0 { text += " · 在线 \(n) 个" }
@@ -537,6 +539,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
                 guard let out = out else { self.alert("启动 worker 失败", "无法连接该项目的 ateam 服务。"); return }
                 if (out["ok"] as? Bool) != true { self.alert("启动 worker 失败", out["message"] as? String ?? "未知错误"); return }
                 var lines: [String] = []
+                if let notice = out["notice"] as? String { lines.append(notice) }
                 if let note = out["note"] as? String { lines.append(note) }
                 if (out["over"] as? Bool) == true, let max = (out["max"] as? NSNumber)?.intValue { lines.append("当前在线 worker 已超过设置的上限 \(max) 个。") }
                 if !lines.isEmpty { self.alert("已启动 \(role) worker", lines.joined(separator: "\n\n")) }

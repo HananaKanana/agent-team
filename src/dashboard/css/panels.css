@@ -293,3 +293,8 @@ select.setting-num { width: auto; text-align: left; }
 .mode-pill .sub { font-weight: 400; opacity: .85; }
 .banner.demo .step { color: var(--muted); flex: 1 1 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.role-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.role-chip { height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.role-chip:hover { background: var(--raised-hover); }
+.role-chip.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-weight: 600; }
+.role-chips .role-extra { width: 140px; height: 28px; }

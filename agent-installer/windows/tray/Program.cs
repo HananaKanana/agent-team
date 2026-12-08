@@ -539,6 +539,8 @@ namespace Ateam
                             var role = r.Str("role") ?? "";
                             var text = role;
                             if (r.Str("label") != null) text += " · " + r.Str("label");
+                            // 不在默认平台启动的角色（设置里改用 Claude Code 的）标出平台
+                            if (r.Str("platform") != null && r.Str("platform") != spawn.Str("platform")) text += " · " + r.Str("platform");
                             if (r.Bool("needed")) text += "（缺少 worker）";
                             if (r.Int("online") > 0) text += " · 在线 " + r.Int("online") + " 个";
                             Add(si.DropDownItems, text, () => SpawnWorker(p, role), idle);
@@ -692,6 +694,7 @@ namespace Ateam
                     if (output == null) { Alert("启动 worker 失败", "无法连接该项目的 ateam 服务。"); return; }
                     if (!output.Bool("ok")) { Alert("启动 worker 失败", output.Str("message") ?? "未知错误"); return; }
                     var lines = new List<string>();
+                    if (output.Str("notice") != null) lines.Add(output.Str("notice"));
                     if (output.Str("note") != null) lines.Add(output.Str("note"));
                     if (output.Bool("over")) lines.Add("当前在线 worker 已超过设置的上限 " + output.Int("max") + " 个。");
                     if (lines.Count > 0) Alert("已启动 " + role + " worker", string.Join("\n\n", lines));

@@ -61,6 +61,18 @@ function workbuddyHooks() {
   };
 }
 
+// Claude Code 启动的 worker：hook 只经 --settings 给这个会话，不写全局或项目设置（leader 也是 Claude Code、在同一个目录里）。
+// 读后台输出的工具是 BashOutput / TaskOutput，浏览器是 Claude in Chrome
+export function claudeWorkerSettings() {
+  const hooks = workbuddyHooks();
+  hooks.PreToolUse = [
+    { ...hooks.PreToolUse[0], matcher: '^(BashOutput|TaskOutput)$' },
+    { ...hooks.PreToolUse[1], matcher: '^(Bash|mcp__claude-in-chrome__.*)$' },
+  ];
+  // ateam 命令和读写文件不用每次确认；其他命令照常在终端里问用户
+  return { hooks, permissions: { allow: ['Bash(ateam:*)', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'] } };
+}
+
 function isOurEntry(entry) {
   return (entry?.hooks ?? []).some((h) => / hook (post-tool|pre-job-output|pre-browser)\b/.test(String(h?.command ?? '')));
 }

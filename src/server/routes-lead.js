@@ -7,7 +7,7 @@ import { root, store } from './context.js';
 import { requireId } from './http.js';
 import { finishWaiter, waiters } from './live.js';
 import { approvedRules, countsChange, knownRoles, readRules } from './rules.js';
-import { spawnTimes } from './agents.js';
+import { spawnOptions, spawnTimes } from './agents.js';
 import { ownersFor } from './owners.js';
 
 const SPAWN_JOIN_MS = 2 * 60 * 1000;
@@ -50,7 +50,9 @@ export const leadRoutes = {
     if (b.by !== 'user' && over) {
       throw new AteamError('NEEDS_USER', `在线 worker 已有 ${count} 个（含刚启动、还在加入的），达到用户设定的上限 ${max} 个，不能再自动启动。等别的 worker 空闲下线后再开；确实急需的话，告诉用户可以在看板「设置 → 同时在线 worker 上限」里调高。`);
     }
-    const out = await spawnWorker({ root, role: b.role, name: b.name, platform: cfg.spawnPlatform });
+    // 用户在看板上当场选的平台用它；leader 不能自己挑，一律按设置
+    const explicit = b.by === 'user' && ['dsh', 'workbuddy', 'claude'].includes(b.platform) ? b.platform : null;
+    const out = await spawnWorker({ root, role: b.role, name: b.name, ...spawnOptions(b.role, explicit) });
     spawnTimes.push(Date.now());
     return { ...out, over, count: count + 1, max };
   },

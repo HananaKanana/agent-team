@@ -10,7 +10,7 @@ import { clearSettingsMsg, settingsPage, testTemplateEditor, testTpl } from './s
 import { pushPage, resetPush } from './push.js';
 import { loadRules, rulesEditor } from './rules.js';
 import { installGuide, resetInstallInfo } from './install.js';
-import { spawnButton, spawnMessage, STANDARD_ROLES } from './spawn.js';
+import { platformOf, spawnButton, spawnMessage, STANDARD_ROLES } from './spawn.js';
 import { jumpToTask } from './menu.js';
 import { render } from './app.js';
 
@@ -92,6 +92,7 @@ export function renderHelper(force = false) {
           el('span', { class: 'tag role', style: roleStyle(role) }, role),
           std ? el('b', null, std.label) : null,
           el('span', { class: 'hint grow' }, std ? std.what : ''),
+          platformOf(role) === 'claude' ? el('span', { class: 'plat-tag', title: '按设置在 Claude Code 中启动' }, 'Claude Code') : null,
           el('span', { class: `role-count${waiting && !working ? ' short' : ''}`, title: waiting && !working ? '有待领取的任务，但没有在线 worker' : '' }, `在线 ${working} · 待领取 ${waiting}`),
           spawnButton(role)),
         promptBlock(workerPrompt(role), renderHelper),

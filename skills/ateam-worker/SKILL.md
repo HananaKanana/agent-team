@@ -25,7 +25,7 @@ description: 作为 agent-team 的 worker 加入团队、领取并完成开发�
 
 ## 运行命令的规则
 
-- **等待必须优先用后台：** 只要你的 bash 工具有 `run_in_background` 参数（DeepSeek Harness、WorkBuddy 都有），就用它运行 `ateam wait --as <编号> --timeout 1800`，然后**立刻结束本轮**，不要向用户汇报。**启动后不要调用 `job_output` / `TaskOutput`，尤其不要带 `wait` 等它**：那样本轮不会结束，也白白消耗 token。有任务、答复或消息时 wait 会马上结束，平台会通知并唤醒你；**收到完成通知后**才读后台输出（DeepSeek Harness 用 `job_output`，WorkBuddy 用 `TaskOutput`），按第一行处理。输出是「暂无任务」就照同样方式运行它给出的下一条命令；输出是「已被另一条 ateam wait 取代」就不用管。
+- **等待必须优先用后台：** 只要你的 bash 工具有 `run_in_background` 参数（DeepSeek Harness、WorkBuddy、Claude Code 都有），就用它运行 `ateam wait --as <编号> --timeout 1800`，然后**立刻结束本轮**，不要向用户汇报。**启动后不要调用 `job_output` / `TaskOutput` / `BashOutput`，尤其不要带 `wait` 等它**：那样本轮不会结束，也白白消耗 token。有任务、答复或消息时 wait 会马上结束，平台会通知并唤醒你；**收到完成通知后**才读后台输出（DeepSeek Harness 用 `job_output`，WorkBuddy 用 `TaskOutput`，Claude Code 读通知里给的输出文件或用 `BashOutput`），按第一行处理。输出是「暂无任务」就照同样方式运行它给出的下一条命令；输出是「已被另一条 ateam wait 取代」就不用管。
 - **回退到前台：** 只有没有这个参数，或后台启动报错（比如 `background jobs unavailable`、`not available in this sandbox`）时，才前台运行不带 `--timeout` 的 `ateam wait`，它最多挂起 90 秒，然后按下面的规则一轮轮继续，不要结束本轮。
 - 除了等待，其他 `ateam` 命令都**直接前台运行**，不要加后台参数，也不要设置超时参数。
 - **一条命令只运行一次 `ateam wait`。** 不要写 `for`/`while` 循环，不要加 `sleep`，不要接管道（`| head`、`$(...)` 等）。你的命令有 120 秒超时，循环里连续等几次一定会超时，结果就丢了。等待本身已经在服务端完成，你只需要一次次重复调用。
@@ -92,7 +92,7 @@ ateam wait --as <编号>
   ateam progress --as <编号> "导入 sql 到测试库" --expect 30
   ```
 
-- 按验收标准逐条自查。项目里有测试或构建命令就跑一下。**只有 test 卡、ux 卡（和演播卡）用浏览器**（ux 卡只用来看现状和自己的设计稿）：其他角色自查只做编译、构建、跑项目已有的测试和代码审阅，不打开浏览器验证页面（dsh-cdp、`chrome-agent.sh`、ego-browser、WorkBuddy 的浏览器工具都不用，hook 会拒绝），也不为了验证去起服务、用 curl 或脚本做端到端；功能验证交给测试卡，提交时如实写验证到哪一步。
+- 按验收标准逐条自查。项目里有测试或构建命令就跑一下。**只有 test 卡、ux 卡（和演播卡）用浏览器**（ux 卡只用来看现状和自己的设计稿）：其他角色自查只做编译、构建、跑项目已有的测试和代码审阅，不打开浏览器验证页面（dsh-cdp、`chrome-agent.sh`、ego-browser、WorkBuddy 的浏览器工具、Claude in Chrome 都不用，hook 会拒绝），也不为了验证去起服务、用 curl 或脚本做端到端；功能验证交给测试卡，提交时如实写验证到哪一步。
 
 **按角色的做法**（你的角色就是加入时的 `--role`）：
 
@@ -107,7 +107,7 @@ ateam wait --as <编号>
   - 发现新卡和已经审过的旧卡冲突：对旧卡也提 issue，加 `--because "和 T12 冲突"`，会记进历史。
   - 清单里的卡全部标完再 `ateam wait`。只挑真问题，不要为了凑数提意见，也不要提纯文字润色。
 - **test（测试）**：不改业务代码（路径外的改动不会被提交）。**所有测试工作（验收、复测、补测、演播的预演和演播）都在浏览器里实际操作页面完成，以页面上的结果为准**：
-  - **用哪个浏览器，以 ateam 派卡输出里的「## 浏览器」一节为准，不要自己挑**（用户在看板设置里选）。写「平台自带」：WorkBuddy 用它自带的 Chrome 插件（Browser 工具），DeepSeek Harness 用 dsh-cdp 插件（见 `browser-cdp-setup`），**不用 ego-browser**，即使它的 skill 说优先用它。写「ego-browser」：两个平台都只用 `ego-browser`，开工前先加载 ego-browser skill（平台里没装就运行 `ego-browser skill` 命令看同一份指南），按那一节和这份指南操作；那一节给了 `profileId` 就照它建空间（这个 profile 由 ateam 分给你独占，没登录用测试账号自己登录），**不要自己调 `profiles()` 挑或换 profile**；没给就用默认的。演播按「## 操作记录」里录的「工具：」走，输出里同样会写明。下面写的 `cmd=...` 是 dsh-cdp 的命令，用别的工具时找对应操作，规则一样：浏览器窗口用户看得见、不抢焦点、只留并只关自己的标签页、不关浏览器、不用接口代替页面操作、按时报进度。自带工具连不上或缺少对应操作时 `ateam ask`，不换别的工具绕过。**被测程序自己打开了系统默认浏览器（Safari 等）时，不在那个浏览器里做任何操作**，也不用 AppleScript、computer-use 等办法确认或关掉它：把终端打印的地址拿到指定的浏览器里打开接着判定；「会自动打开浏览器」这类条目以终端启动日志为准，要确认页面弹出来了就 `ateam ask` 请用户看一眼，标签页由用户关。
+  - **用哪个浏览器，以 ateam 派卡输出里的「## 浏览器」一节为准，不要自己挑**（用户在看板设置里选）。写「平台自带」：WorkBuddy 用它自带的 Chrome 插件（Browser 工具），DeepSeek Harness 用 dsh-cdp 插件（见 `browser-cdp-setup`），Claude Code 用 Claude in Chrome（`mcp__claude-in-chrome__*`，用 `tabs_create_mcp` 开一个自己的标签页、之后在里面 `navigate`；主要给界面设计卡用），**不用 ego-browser**，即使它的 skill 说优先用它。写「ego-browser」：两个平台都只用 `ego-browser`，开工前先加载 ego-browser skill（平台里没装就运行 `ego-browser skill` 命令看同一份指南），按那一节和这份指南操作；那一节给了 `profileId` 就照它建空间（这个 profile 由 ateam 分给你独占，没登录用测试账号自己登录），**不要自己调 `profiles()` 挑或换 profile**；没给就用默认的。演播按「## 操作记录」里录的「工具：」走，输出里同样会写明。下面写的 `cmd=...` 是 dsh-cdp 的命令，用别的工具时找对应操作，规则一样：浏览器窗口用户看得见、不抢焦点、只留并只关自己的标签页、不关浏览器、不用接口代替页面操作、按时报进度。自带工具连不上或缺少对应操作时 `ateam ask`，不换别的工具绕过。**被测程序自己打开了系统默认浏览器（Safari 等）时，不在那个浏览器里做任何操作**，也不用 AppleScript、computer-use 等办法确认或关掉它：把终端打印的地址拿到指定的浏览器里打开接着判定；「会自动打开浏览器」这类条目以终端启动日志为准，要确认页面弹出来了就 `ateam ask` 请用户看一眼，标签页由用户关。
   - 用平台自带、在 DeepSeek Harness 上时，**开工前先按 `browser-cdp-setup` skill 连好浏览器并通过自检**（`cmd=status` 里 `browserId: custom`、`authorized: true`）。测试专用的 Chrome 没开（`no CDP endpoint found`）就**自己运行那个 skill 目录下的 `chrome-agent.sh` 打开它**，再 `cmd=connect`，不用让用户动手。打开后要测的网站还没登录，就 `ateam ask` 请用户在那个 Chrome 窗口里登录一次。连不上、弹授权框、自检不过也 `ateam ask` 说明情况，等答复，**不换别的工具绕过**。
   - 用的是用户能看见的那个有窗口的浏览器，不用 headless / 隐藏窗口；但不把它切到最前面（见下一条）。普通测试卡窗口太窄点不到时，可以先调窗口大小，或 `ateam ask`。**演播卡不行**，见下面演播一节。
   - **不要抢用户的焦点，除了演播卡，任何时候都不把浏览器或标签页切到前面**：DeepSeek Harness 上不用 `cmd=activate`，WorkBuddy 上不用 `tab_focus`；`osascript`、`open -a`、`bringToFront` 这类办法也不行。这些操作会被 hook 直接拒绝，被拒后不要换别的办法置顶。新开标签页（`cmd=open`、`tabs_new`）也会置顶，**每个 worker 只开一个**，换页面一律在它里面跳转（`cmd=goto` 不置顶）。标签页在后台（`visibilityState` 是 `hidden`）时照常点击、输入、核对、截图，不用管它；确实操作不了或看不到结果，用 `ateam ask` 请用户切过去。自己的标签页真的没了（被关、浏览器重启）才运行 `ateam tab-lost --as <编号>`，然后再开一次（见 `browser-cdp-setup` skill 第 5.1 节）。

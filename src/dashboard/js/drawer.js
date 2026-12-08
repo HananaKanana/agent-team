@@ -81,7 +81,7 @@ export function renderDrawer(fresh) {
     })(),
     t.status === 'pending' ? [
       el('div', { class: 'drawer-sec-head' }, el('h4', null, t.handoff ? '让新 worker 接手' : '分配 worker'), spawnButton(t.role, t.id)),
-      el('p', { class: 'hint' }, `点击「启动」在 ${platformLabel()} 中新建会话并自动发送提示词，或在新建的 agent 窗口（可使用其他账号）中手动发送以下提示词。若已有同角色 worker 在线，无需新建窗口，其完成当前任务后将自动领取。`),
+      el('p', { class: 'hint' }, `点击「启动」在 ${platformLabel(t.role)} 中新建会话并自动发送提示词（右侧箭头可改用其他平台），或在新建的 agent 窗口（可使用其他账号）中手动发送以下提示词。若已有同角色 worker 在线，无需新建窗口，其完成当前任务后将自动领取。`),
       promptBox(t.role),
     ] : null,
     // 从这里启动的提示：卡被新 worker 领走后也留着，直到自动消失

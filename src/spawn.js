@@ -3,11 +3,16 @@
 // - WorkBuddy：它的任务链接只把提示词和工作目录填进输入框、不发送（有意的安全设计），
 //   所以填好后再模拟按一次回车。按键要求运行 ateam serve 的终端有 macOS「辅助功能」权限，
 //   没有权限时停在「已填好」，请用户自己按回车
+// - Claude Code：新开一个终端窗口运行 claude，提示词直接带在命令里。ateam 的 hook 经 --settings 只给这个会话
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AteamError } from './errors.js';
+import { ensureGitignore } from './git.js';
+import { claudeWorkerSettings } from './hook-install.js';
+
+export const PLATFORM_LABEL = { dsh: 'DeepSeek Harness', workbuddy: 'WorkBuddy', claude: 'Claude Code' };
 
 const TOKEN = /^[A-Za-z0-9_-]{1,40}$/;
 const NOT_INSTALLED = 'DeepSeek Harness 上还没有安装 ateam 的启动插件。请在终端运行 ateam hook install --platform dsh（看板「帮助 → 安装」第 ③ 步）。';
@@ -175,12 +180,68 @@ async function spawnWorkbuddy(root, text) {
   }
 }
 
-export async function spawnWorker({ root, role, name, platform = 'dsh' }) {
-  if (platform !== 'dsh' && platform !== 'workbuddy') throw new AteamError('INVALID', `不支持在 ${platform} 中自动启动 worker。`);
+// 找 claude 命令：Mac 在登录 shell 里找（终端里跑的也是登录 shell，PATH 一致；ateam serve 可能由菜单栏程序启动，自己的 PATH 不全）
+function hasClaude() {
+  try {
+    if (WIN) execFileSync('where', ['claude'], { stdio: 'ignore', windowsHide: true, timeout: 5000 });
+    else execFileSync(process.env.SHELL || '/bin/zsh', ['-lc', 'command -v claude'], { stdio: 'ignore', timeout: 8000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+// browser：界面设计、测试卡用「平台自带」浏览器时加 --chrome（Claude in Chrome）
+function spawnClaude(root, text, role, browser) {
+  ensureGitignore(root);
+  const dir = join(root, '.ateam');
+  mkdirSync(dir, { recursive: true });
+  const settings = join(dir, 'claude-worker.json');
+  writeFileSync(settings, JSON.stringify(claudeWorkerSettings(), null, 2) + '\n');
+  const chrome = browser ? ' --chrome' : '';
+  if (WIN) {
+    // 路径里不会有双引号；chcp 65001 让窗口里的中文正常显示
+    const cmd = `start "ateam ${role}" /D "${root}" cmd /k "chcp 65001 >nul & claude --settings "${settings}"${chrome} "${text}""`;
+    execFileSync('cmd', ['/d', '/s', '/c', `"${cmd}"`], { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+    return;
+  }
+  if (process.platform !== 'darwin') throw new AteamError('INVALID', '在 Claude Code 中自动启动 worker 目前只支持 macOS 和 Windows。');
+  const command = `cd ${shq(root)} && claude --settings ${shq(settings)}${chrome} ${shq(text)}`;
+  try {
+    execFileSync('osascript', ['-e', 'on run argv', '-e', 'tell application "Terminal"', '-e', 'activate', '-e', 'do script (item 1 of argv)', '-e', 'end tell', '-e', 'end run', command],
+      { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 20000 });
+  } catch (err) {
+    const denied = /-1743|not allowed|不允许/i.test(String(err.stderr ?? err.message));
+    throw new AteamError('BAD_STATE', denied
+      ? '没有权限控制「终端」。请在「系统设置 → 隐私与安全性 → 自动化」中允许运行 ateam serve 的程序控制「终端」，然后重试。'
+      : `没能打开终端窗口：${String(err.stderr || err.message).trim()}`);
+  }
+}
+
+// platform：dsh / workbuddy / claude。fallback：选 Claude Code 但本机没装时改用的平台（按设置自动走时给；用户当场选的不给，直接报错）
+export async function spawnWorker({ root, role, name, platform = 'dsh', fallback = null, browser = false }) {
+  if (!PLATFORM_LABEL[platform]) throw new AteamError('INVALID', `不支持在 ${platform} 中自动启动 worker。`);
   role = String(role ?? '').trim();
   name = name ? String(name).trim() : undefined;
   if (!TOKEN.test(role)) throw new AteamError('INVALID', '角色只能包含字母、数字、- 和 _，比如 frontend。');
   if (name !== undefined && !TOKEN.test(name)) throw new AteamError('INVALID', '名字只能包含字母、数字、- 和 _。');
+  let notice;
+  if (platform === 'claude') {
+    if (hasClaude()) {
+      const text = `使用 ateam-worker skill，角色 ${role}${name ? `，名字 ${name}` : ''}`;
+      spawnClaude(root, text, role, browser);
+      return { platform, sessionId: null, inWorkspace: true, text, sent: true };
+    }
+    if (!fallback) throw new AteamError('BAD_STATE', '没有找到 Claude Code（claude 命令）。请先安装 Claude Code，或改用其他平台启动。');
+    notice = `没有找到 Claude Code（claude 命令），已改用 ${PLATFORM_LABEL[fallback]}。`;
+    platform = fallback;
+  }
+  const out = await spawnOther({ root, role, name, platform });
+  return notice ? { ...out, notice } : out;
+}
+
+async function spawnOther({ root, role, name, platform }) {
   if (platform === 'workbuddy') {
     const text = `使用 ateam-worker skill，角色 ${role}${name ? `，名字 ${name}` : ''}`;
     const { sent, reason } = await spawnWorkbuddy(root, text);

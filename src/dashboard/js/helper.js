@@ -88,10 +88,10 @@ export function renderHelper(force = false) {
       const waiting = tasks.filter((t) => t.status === 'pending' && t.role.trim().toLowerCase() === key).length;
       const working = online.filter((a) => a.role.trim().toLowerCase() === key).length;
       return el('div', { class: 'wcard' },
-        el('div', { class: 'wcard-head' },
+        el('div', { class: 'wcard-head role-head' },
           el('span', { class: 'tag role', style: roleStyle(role) }, role),
           std ? el('b', null, std.label) : null,
-          el('span', { class: 'hint grow' }, std ? std.what : ''),
+          el('span', { class: 'hint grow', title: std ? std.what : '' }, std ? std.what : ''),
           platformOf(role) === 'claude' ? el('span', { class: 'plat-tag', title: '按设置在 Claude Code 中启动' }, 'Claude Code') : null,
           el('span', { class: `role-count${waiting && !working ? ' short' : ''}`, title: waiting && !working ? '有待领取的任务，但没有在线 worker' : '' }, `在线 ${working} · 待领取 ${waiting}`),
           spawnButton(role)),

@@ -118,14 +118,33 @@ export function setBadge(text, color) {
   if (key === lastBadge) return;
   lastBadge = key;
   document.title = text ? `(${text}) ${base}` : base;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">`
-    + `<rect x="2" y="2" width="28" height="28" rx="7" fill="#2f7d55"/>`
-    + `<text x="16" y="22" font-size="16" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#fff">a</text>`
-    + (text ? `<circle cx="25" cy="7" r="7" fill="${color}"/>` : '')
-    + '</svg>';
   let link = document.querySelector('link[rel="icon"]');
   if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
-  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  link.type = 'image/png';
+  link.href = favicon(text ? color : null);
+}
+// 标签页图标：和页头的 ateam 标志一样（蓝色圆角方块 + 2×2 小方块），有待处理时右上角加红点。
+// 画成 PNG：Safari 不显示 SVG 图标，会退回成用地址首字符画的「1」
+function favicon(dot) {
+  const n = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d');
+  const box = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  g.fillStyle = '#2d5d9f';
+  box(2, 2, 60, 60, 14);
+  const cell = 20, gap = 4, o = (n - cell * 2 - gap) / 2;
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = i === 3 ? 'rgba(255,255,255,.45)' : '#fff';
+    box(o + (i % 2) * (cell + gap), o + Math.floor(i / 2) * (cell + gap), cell, cell, 4);
+  }
+  if (dot) {
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(50, 14, 14, 0, Math.PI * 2); g.fill();
+    g.fillStyle = dot;
+    g.beginPath(); g.arc(50, 14, 11, 0, Math.PI * 2); g.fill();
+  }
+  return c.toDataURL('image/png');
 }
 export function renderAttention() {
   // 局域网只读访客重启不了服务，不显示这条提示

@@ -128,6 +128,18 @@ export async function handle(req, res) {
       }
       return;
     }
+    // 标签页图标（Safari 不显示 SVG 图标，用 PNG；/favicon.ico 是浏览器默认去找的地址）
+    if (req.method === 'GET' && (url.pathname === '/favicon.png' || url.pathname === '/favicon.ico')) {
+      try {
+        const body = await readFile(join(DASHBOARD_DIR, 'favicon.png'));
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
+        res.end(body);
+      } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('not found');
+      }
+      return;
+    }
     // 看板的样式和脚本：只认 /css/<名字>.css、/js/<名字>.js，名字只有小写字母、数字和连字符，读不到 src/dashboard 以外的文件
     if (req.method === 'GET' && DASHBOARD_ASSET.test(url.pathname)) {
       const [, dir, ext] = url.pathname.match(DASHBOARD_ASSET);

@@ -31,7 +31,6 @@
 .drawer h4 { font-size: 14px; color: var(--ink); margin: 24px 0 8px; font-weight: 650; }
 .drawer-sec-head { display: flex; align-items: center; gap: 8px; }
 .drawer-sec-head h4 { flex: 1; }
-.drawer-sec-head .spawn-btn { margin-top: 16px; }
 .drawer .descbox { font-size: 13.5px; line-height: 1.7; }
 .drawer .descbox.md > :first-child { margin-top: 0; }
 .drawer ul.commits { margin: 0; padding-left: 20px; }
@@ -67,13 +66,19 @@ code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; 
 .att-fix { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .att-fix.err { color: var(--rework); }
 .hook-foot { margin-top: 12px; }
-.wcard-head .spawn-btn { flex: none; margin-left: 2px; color: var(--brand); font-weight: 600; }
-.wcard-head .spawn-btn:hover { color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .spawn-btn .ico { width: 11px; height: 11px; }
-.spawn-split { display: inline-flex; flex: none; align-items: center; }
-.spawn-split .spawn-more { padding-left: 3px; padding-right: 3px; margin-left: 0; }
+/* 分体按钮：左边按设置启动，右边箭头选本次的平台。连成一个圆角框，中间一条分隔线 */
+.spawn-split { display: inline-flex; flex: none; align-items: stretch; height: 26px; border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-radius: 6px; overflow: hidden; }
+.spawn-split .spawn-btn { height: 100%; margin: 0; border: none; border-radius: 0; color: var(--brand); font-weight: 600; }
+.spawn-split .spawn-btn:hover:not(:disabled) { color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.spawn-split .spawn-more { padding: 0 6px; border-left: 1px solid color-mix(in srgb, var(--brand) 25%, transparent); }
+.spawn-split .spawn-more .ico { width: 12px; height: 12px; }
 .drawer-sec-head .spawn-split { margin-top: 16px; }
-.drawer-sec-head .spawn-split .spawn-btn { margin-top: 0; }
+/* 「worker」页的角色卡头：一行放下，说明文字放不下时省略 */
+.wcard-head.role-head { flex-wrap: nowrap; }
+.wcard-head.role-head > * { flex: none; }
+.wcard-head.role-head > .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcard-head.role-head .spawn-split { margin-left: 4px; }
 .plat-tag { flex: none; padding: 0 6px; border-radius: 4px; font-size: 11.5px; line-height: 18px; color: var(--muted); background: var(--sunken); white-space: nowrap; }
 .role-count { font-size: 12px; color: var(--faint); white-space: nowrap; }
 .role-count.short { color: var(--asking); font-weight: 600; }

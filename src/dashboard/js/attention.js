@@ -111,10 +111,13 @@ export async function enableNotify() {
   }
 }
 export function setBadge(text, color) {
-  const key = `${text}|${color}`;
+  // 开着好几个项目的看板时靠标题区分：项目名放在最后
+  const project = String(data.root ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
+  const base = project ? `${BASE_TITLE} · ${project}` : BASE_TITLE;
+  const key = `${text}|${color}|${base}`;
   if (key === lastBadge) return;
   lastBadge = key;
-  document.title = text ? `(${text}) ${BASE_TITLE}` : BASE_TITLE;
+  document.title = text ? `(${text}) ${base}` : base;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">`
     + `<rect x="2" y="2" width="28" height="28" rx="7" fill="#2f7d55"/>`
     + `<text x="16" y="22" font-size="16" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#fff">a</text>`

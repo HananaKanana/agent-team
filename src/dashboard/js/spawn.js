@@ -50,7 +50,7 @@ function openPlatformMenu(role, taskId, anchor) {
   const m = document.getElementById('card-menu');
   const def = platformOf(role);
   m.replaceChildren(el('div', { class: 'ctx-group' }, `启动 ${role} worker`),
-    Object.entries(PLATFORMS).map(([key, label]) => el('button', {
+    ...Object.entries(PLATFORMS).map(([key, label]) => el('button', {
       role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); m.hidden = true; m.replaceChildren(); startSpawn(role, taskId, key); },
     }, icon(key === def ? 'tick' : 'play'), el('span', { class: 't' }, label))));

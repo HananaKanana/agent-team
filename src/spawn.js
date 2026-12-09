@@ -5,7 +5,7 @@
 //   没有权限时停在「已填好」，请用户自己按回车
 // - Claude Code：新开一个终端窗口运行 claude，提示词直接带在命令里。ateam 的 hook 经 --settings 只给这个会话
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AteamError } from './errors.js';
@@ -180,20 +180,27 @@ async function spawnWorkbuddy(root, text) {
   }
 }
 
-// 找 claude 命令：Mac 在登录 shell 里找（终端里跑的也是登录 shell，PATH 一致；ateam serve 可能由菜单栏程序启动，自己的 PATH 不全）
-function hasClaude() {
+// 找 claude 命令，返回绝对路径（找不到返回 null）。ateam serve 常由菜单栏程序启动，自己的 PATH 不全；
+// 用户往往只在 ~/.zshrc 里把 ~/.local/bin 加进 PATH，非交互的登录 shell 读不到，所以先看常见的安装位置，再用交互式 shell 找
+function findClaude() {
+  const home = homedir();
+  const known = WIN
+    ? [join(home, '.local', 'bin', 'claude.exe'), join(process.env.APPDATA || join(home, 'AppData', 'Roaming'), 'npm', 'claude.cmd')]
+    : [join(home, '.local', 'bin', 'claude'), join(home, '.claude', 'local', 'claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
+  const hit = known.find((f) => existsSync(f));
+  if (hit) return hit;
   try {
-    if (WIN) execFileSync('where', ['claude'], { stdio: 'ignore', windowsHide: true, timeout: 5000 });
-    else execFileSync(process.env.SHELL || '/bin/zsh', ['-lc', 'command -v claude'], { stdio: 'ignore', timeout: 8000 });
-    return true;
+    if (WIN) return execFileSync('where', ['claude'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, timeout: 5000 }).split(/\r?\n/).map((l) => l.trim()).find(Boolean) || null;
+    const out = execFileSync(process.env.SHELL || '/bin/zsh', ['-ilc', 'command -v claude'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 });
+    return out.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('/')).pop() || null;
   } catch {
-    return false;
+    return null;
   }
 }
 const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // browser：界面设计、测试卡用「平台自带」浏览器时加 --chrome（Claude in Chrome）
-function spawnClaude(root, text, role, browser) {
+function spawnClaude(claude, root, text, role, browser) {
   ensureGitignore(root);
   const dir = join(root, '.ateam');
   mkdirSync(dir, { recursive: true });
@@ -202,12 +209,12 @@ function spawnClaude(root, text, role, browser) {
   const chrome = browser ? ' --chrome' : '';
   if (WIN) {
     // 路径里不会有双引号；chcp 65001 让窗口里的中文正常显示
-    const cmd = `start "ateam ${role}" /D "${root}" cmd /k "chcp 65001 >nul & claude --settings "${settings}"${chrome} "${text}""`;
+    const cmd = `start "ateam ${role}" /D "${root}" cmd /k "chcp 65001 >nul & "${claude}" --settings "${settings}"${chrome} "${text}""`;
     execFileSync('cmd', ['/d', '/s', '/c', `"${cmd}"`], { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
     return;
   }
   if (process.platform !== 'darwin') throw new AteamError('INVALID', '在 Claude Code 中自动启动 worker 目前只支持 macOS 和 Windows。');
-  const command = `cd ${shq(root)} && claude --settings ${shq(settings)}${chrome} ${shq(text)}`;
+  const command = `cd ${shq(root)} && ${shq(claude)} --settings ${shq(settings)}${chrome} ${shq(text)}`;
   try {
     execFileSync('osascript', ['-e', 'on run argv', '-e', 'tell application "Terminal"', '-e', 'activate', '-e', 'do script (item 1 of argv)', '-e', 'end tell', '-e', 'end run', command],
       { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 20000 });
@@ -228,14 +235,16 @@ export async function spawnWorker({ root, role, name, platform = 'dsh', fallback
   if (name !== undefined && !TOKEN.test(name)) throw new AteamError('INVALID', '名字只能包含字母、数字、- 和 _。');
   let notice;
   if (platform === 'claude') {
-    if (hasClaude()) {
+    const claude = findClaude();
+    if (claude) {
       const text = `使用 ateam-worker skill，角色 ${role}${name ? `，名字 ${name}` : ''}`;
-      spawnClaude(root, text, role, browser);
+      spawnClaude(claude, root, text, role, browser);
       return { platform, sessionId: null, inWorkspace: true, text, sent: true };
     }
     if (!fallback) throw new AteamError('BAD_STATE', '没有找到 Claude Code（claude 命令）。请先安装 Claude Code，或改用其他平台启动。');
     notice = `没有找到 Claude Code（claude 命令），已改用 ${PLATFORM_LABEL[fallback]}。`;
     platform = fallback;
+    console.log(`启动 ${role} worker：${notice}`);
   }
   const out = await spawnOther({ root, role, name, platform });
   return notice ? { ...out, notice } : out;

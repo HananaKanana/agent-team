@@ -118,11 +118,16 @@ export function setBadge(text, color) {
   if (key === lastBadge) return;
   lastBadge = key;
   document.title = text ? `(${text}) ${base}` : base;
-  let link = document.querySelector('link[rel="icon"]');
-  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
+  // 没有待处理时用服务上的图标文件（带版本号，绕开 Safari 按地址缓存的旧图标）；有待处理时换成带红点的。
+  // 换图标时整个 <link> 换掉：Safari 对只改 href 不一定响应
+  const link = document.createElement('link');
+  link.rel = 'icon';
   link.type = 'image/png';
-  link.href = favicon(text ? color : null);
+  link.href = text ? favicon(color) : FAVICON;
+  document.querySelectorAll('link[rel~="icon"]').forEach((l) => l.remove());
+  document.head.append(link);
 }
+const FAVICON = '/favicon.png?v=2';
 // 标签页图标：和页头的 ateam 标志一样（蓝色圆角方块 + 2×2 小方块），有待处理时右上角加红点。
 // 画成 PNG：Safari 不显示 SVG 图标，会退回成用地址首字符画的「1」
 function favicon(dot) {

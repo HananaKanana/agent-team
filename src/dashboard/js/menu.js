@@ -28,6 +28,7 @@ export function jumpToTask(id) {
 }
 export function closeCardMenu() {
   const m = document.getElementById('card-menu');
+  m.classList.remove('spawn-menu');
   if (m.hidden) return;
   m.hidden = true;
   m.replaceChildren();
@@ -37,6 +38,7 @@ export function openCardMenu(id, x, y) {
   if (!t) return;
   const tasks = data.state.tasks;
   const m = document.getElementById('card-menu');
+  m.classList.remove('spawn-menu');
   const act = (fn) => (e) => { e.stopPropagation(); closeCardMenu(); fn(); };
   const item = (ic, label, fn, cls = '') => el('button', { role: 'menuitem', class: cls, onclick: act(fn) }, icon(ic), el('span', { class: 't' }, label));
   const taskItem = (o) => {
@@ -132,6 +134,7 @@ export function openJobMenu(id, x, y) {
   const j = data.state.jobs.find((q) => q.id === id);
   if (!j) return;
   const m = document.getElementById('card-menu');
+  m.classList.remove('spawn-menu');
   const tasks = data.state.tasks.filter((t) => t.jobId === j.id);
   const act = (fn) => (e) => { e.stopPropagation(); closeCardMenu(); fn(); };
   const item = (ic, label, fn, cls = '') => el('button', { role: 'menuitem', class: cls, onclick: act(fn) }, icon(ic), el('span', { class: 't' }, label));

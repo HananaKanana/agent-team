@@ -46,18 +46,19 @@ async function startSpawn(role, taskId, platform = null) {
   spawnTimer = setTimeout(() => { spawnState = { role: null, busy: false, msg: '', error: false }; rerenderSpawn(); }, spawnState.error ? 30000 : 10000);
 }
 // 「启动」右边的箭头：这次换个平台启动，不改设置。用卡片右键菜单的浮层，点别处关闭
-function openPlatformMenu(role, taskId, anchor) {
+function openPlatformMenu(role, taskId, split) {
   const m = document.getElementById('card-menu');
   const def = platformOf(role);
-  m.replaceChildren(el('div', { class: 'ctx-group' }, `启动 ${role} worker`),
+  m.classList.add('spawn-menu');
+  m.replaceChildren(el('div', { class: 'ctx-group' }, '本次启动平台'),
     ...Object.entries(PLATFORMS).map(([key, label]) => el('button', {
-      role: 'menuitem',
+      role: 'menuitem', class: key === def ? 'cur' : '',
       onclick: (e) => { e.stopPropagation(); m.hidden = true; m.replaceChildren(); startSpawn(role, taskId, key); },
-    }, icon(key === def ? 'tick' : 'play'), el('span', { class: 't' }, label))));
+    }, el('span', { class: 't' }, label), key === def ? el('span', { class: 'def' }, '默认') : null)));
   m.hidden = false;
-  const a = anchor.getBoundingClientRect();
+  const a = split.getBoundingClientRect();
   const r = m.getBoundingClientRect();
-  m.style.left = `${Math.max(8, Math.min(a.right - r.width, innerWidth - r.width - 8))}px`;
+  m.style.left = `${Math.max(8, Math.min(a.left, innerWidth - r.width - 8))}px`;
   m.style.top = `${Math.max(8, Math.min(a.bottom + 4, innerHeight - r.height - 8))}px`;
   m.querySelector('button')?.focus();
 }
@@ -66,9 +67,10 @@ export function spawnButton(role, taskId = null) {
   const mine = spawnState.role === role ? spawnState : { busy: false };
   const main = el('button', { class: 'btn ghost sm spawn-btn', disabled: mine.busy, title: `在 ${platformLabel(role)} 中新建会话并自动发送下方提示词`, onclick: (e) => { e.stopPropagation(); startSpawn(role, taskId); } },
     icon('play'), mine.busy ? '启动中…' : '启动');
-  const more = el('button', { class: 'btn ghost sm spawn-btn spawn-more', disabled: mine.busy, title: '选择本次启动的平台', 'aria-label': '选择本次启动的平台', onclick: (e) => { e.stopPropagation(); openPlatformMenu(role, taskId, more); } },
+  const more = el('button', { class: 'btn ghost sm spawn-btn spawn-more', disabled: mine.busy, title: '选择本次启动的平台', 'aria-label': '选择本次启动的平台', onclick: (e) => { e.stopPropagation(); openPlatformMenu(role, taskId, split); } },
     icon('chev-down'));
-  return el('span', { class: 'spawn-split' }, main, more);
+  const split = el('span', { class: 'spawn-split' }, main, more);
+  return split;
 }
 export function spawnMessage(role) {
   if (spawnState.role !== role || !spawnState.msg) return null;

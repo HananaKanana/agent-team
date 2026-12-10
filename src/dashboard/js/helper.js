@@ -29,7 +29,7 @@ export function renderHelper(force = false) {
   if (!helper.open || !data) { panel.hidden = true; panel.replaceChildren(); return; }
   // 正在编辑规则：轮询刷新不重画面板，免得输入框被替换、打字丢失
   if (!force && helper.tab === 'rules' && panel.querySelector('.rules-page')) return;
-  if (!force && (helper.tab === 'settings' || helper.tab === 'push') && (document.activeElement?.classList?.contains('setting-num') || document.activeElement?.classList?.contains('setting-text')) && panel.contains(document.activeElement)) return;
+  if (!force && (helper.tab === 'settings' || helper.tab === 'push') && ['setting-num', 'setting-text', 'ego-acc', 'role-extra'].some((c) => document.activeElement?.classList?.contains(c)) && panel.contains(document.activeElement)) return;
   if (!force && document.activeElement?.classList?.contains('msg-input') && panel.contains(document.activeElement)) return;
   // 正在编辑测试报告模板：同项目规则，轮询不重画
   if (!force && helper.tab === 'tests' && panel.querySelector('.tpl-page')) return;

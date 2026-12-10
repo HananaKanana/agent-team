@@ -4,6 +4,7 @@ import { VIEWPORT_RE } from '../demo.js';
 import { AteamError } from '../errors.js';
 import { changed, defaultIdleMs, defaultLeaseMs, state } from './core.js';
 import { emit } from './common.js';
+import { MACHINE_KEYS, machineSettings, setMachineSetting } from '../machine-settings.js';
 
 // 用户在看板「设置」页改的配置，存在 state.settings 里，重启不丢。没改过的用默认值。
 const SETTINGS = {
@@ -27,7 +28,8 @@ const SETTINGS = {
   claudeRoles: { type: 'roles', def: () => ['architect', 'ux'] },
   // leader 自动启动的上限：同时在线的 worker 到这个数就不让 leader 再开（用户自己开不受限）。0 表示不限
   maxWorkers: { type: 'int', min: 0, max: 50, def: () => 5 },
-  // test worker 测试和预演用哪个浏览器：platform = 平台自带（DSH 用 dsh-cdp，WorkBuddy 用自带 Chrome 插件），ego = ego-browser。
+  // test worker 测试和预演用哪个浏览器（本机通用，存在 ~/.config/ateam/settings.json，见 machine-settings.js；
+  // 没在本机设过时沿用项目里以前存的）：platform = 平台自带（DSH 用 dsh-cdp，WorkBuddy 用自带 Chrome 插件），ego = ego-browser。
   // 演播照「## 操作记录」里录的工具走，不看这个
   testBrowser: { type: 'choice', options: ['platform', 'ego'], def: () => 'platform' },
   // worker 换新会话：上下文（最近一次调用读入的 token，单位万）超过这个数，做完手上的卡后下线，由服务开一个同角色的新 worker 接着领卡。0 表示不换
@@ -49,6 +51,8 @@ const SETTINGS = {
 export function config() {
   const out = {};
   for (const [key, spec] of Object.entries(SETTINGS)) out[key] = state.settings?.[key] ?? spec.def();
+  const machine = machineSettings();
+  for (const key of MACHINE_KEYS) if (SETTINGS[key].options.includes(machine[key])) out[key] = machine[key];
   // Windows 上只支持 ego-browser（dsh-cdp 的启动脚本、窗口控制只有 Mac 版）。看板同步来的设置也按这台电脑算
   if (process.platform === 'win32') out.testBrowser = 'ego';
   return out;
@@ -60,7 +64,7 @@ export function setSettings(patch = {}) {
   for (const [key, value] of Object.entries(patch)) {
     const spec = SETTINGS[key];
     if (!spec) continue;
-    if (value === null) { delete state.settings[key]; continue; }
+    if (value === null) { delete state.settings[key]; if (MACHINE_KEYS.includes(key)) setMachineSetting(key, null); continue; }
     if (spec.type === 'bool') { state.settings[key] = !!value; continue; }
     if (spec.type === 'text') {
       if (typeof value !== 'string' || value.length > 4000) throw new AteamError('INVALID', `${key} 必须是不超过 4000 字的文本。`);
@@ -76,6 +80,8 @@ export function setSettings(patch = {}) {
     }
     if (spec.type === 'choice') {
       if (!spec.options.includes(value)) throw new AteamError('INVALID', `${key} 只能是 ${spec.options.join('、')} 之一。`);
+      // 本机通用的设置写到整机共享的文件，项目里以前存的删掉
+      if (MACHINE_KEYS.includes(key)) { setMachineSetting(key, value); delete state.settings[key]; continue; }
       state.settings[key] = value;
       continue;
     }

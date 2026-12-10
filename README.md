@@ -152,7 +152,7 @@ ateam hook install --platform workbuddy   # WorkBuddy
 
 ### 测试和设计用的浏览器（可选）
 
-只有要让 test worker 测试、演播，或让 ux worker 看现状页面时才需要。看板「帮助 → 设置 → 测试用的浏览器」二选一，派卡时写进任务说明，worker 照着用。
+只有要让 test worker 测试、演播，或让 ux worker 看现状页面时才需要。看板「帮助 → 设置 → 测试浏览器」里二选一，派卡时写进任务说明，worker 照着用。这一项和下面的 profile 账号表是本机通用的，在任一项目的看板里设一次，本机所有项目都按它来。
 
 - **平台自带**（默认）：WorkBuddy 用它自带的 Chrome 插件，不用另外装。DeepSeek Harness 再装一份浏览器说明书 [browser-cdp-setup](skills/browser-cdp-setup/SKILL.md)（`ln -s ~/code/agent-team/skills/browser-cdp-setup ~/.agents/skills/browser-cdp-setup`），按它第 2 节配好 DeepSeek Harness 插件；看板「帮助 → 安装」最下面有「写入配置」按钮（ateam 替你改 DeepSeek Harness 配置，改完重启 DeepSeek Harness）。测试专用的 Chrome 由 worker 自己打开，第一次它会请你在那个窗口里把要测的网站登录一次。
 - **ego-browser**：打开 <https://lite.ego.app> 下载安装 ego lite，安装时会自动把 skill 链接到各 agent 平台，DeepSeek Harness 和 WorkBuddy 都能用；被测网站在 ego lite 里登录一次。
@@ -384,7 +384,7 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 
 ### 设置
 
-「帮助 → 设置」对整个项目生效，改完马上生效、重启不丢。
+「帮助 → 设置」改完马上生效、重启不丢。标着「本机通用」的分组（测试浏览器、显示偏好）对本机所有项目生效，其余只对当前项目生效。
 
 | 分组 | 设置 | 默认 |
 |---|---|---|
@@ -392,12 +392,12 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 | | 无响应判定时长：手上有任务的 worker 多久没动静弹框问你，空闲的直接算掉线 | 15 分钟 |
 | | 允许 leader 自动启动 worker；启动 worker 的平台（DeepSeek Harness / WorkBuddy）；部分角色改用 Claude Code（打开后选角色）；同时在线 worker 上限（只限 leader 自动启动，0 为不限） | 关；DeepSeek Harness；关（打开后默认架构、设计）；5 |
 | | 换新会话的上下文阈值：worker 读入的上下文超过它时，手上的卡通过后换一个新会话接着领（0 为不换） | 15 万 token |
-| | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用 | 平台自带 |
 | | 每个角色至少保留一个 worker：最后一个下线要你同意；保留时长：这个角色超过这么久没有新卡（也没有在等依赖的卡、正在拆卡的需求），最后一个也直接下线，不再申请（0 为一直保留） | 开；30 分钟 |
 | 审卡 | 审核完成后自动下线 | 关 |
 | review | 提交检查命令、单条命令超时 | 空；15 分钟 |
 | | review 编译命令（`ateam review build` 用，行首 `[web/]` 限定路径）、review 编译目录（`{task}` 换成卡号，空为系统临时目录） | 空；空 |
 | | 打回次数上限：到了就挂起 | 3 |
+| 测试浏览器（本机通用） | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用；选 ego-browser 时下面是测试用 profile 的账号表 | 平台自带 |
 | leader | leader 离线时自动进入无 leader 模式、离线判定时长 | 关；10 分钟 |
 
 「多人协作」一组见「七、多人协作」。

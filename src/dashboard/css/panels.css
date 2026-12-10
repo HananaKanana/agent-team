@@ -151,6 +151,9 @@ select.setting-num { width: auto; text-align: left; }
 .tab.on { color: var(--brand); font-weight: 600; border-bottom-color: var(--brand); }
 .helper-sec { display: flex; align-items: center; gap: 8px; margin: 24px 0 4px; }
 .helper-sec h4 { font-size: 14px; color: var(--ink); margin: 0; font-weight: 650; margin-right: auto; }
+/* 「本机通用」分组：标题后的小标记，和只对当前项目生效的分组区分开 */
+.helper-sec .scope-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; margin-left: 8px; border-radius: 3px; vertical-align: 1px;
+  background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
 .helper .hint { margin: 2px 0 0; line-height: 1.6; }
 /* 每个 worker 一张卡片：上面一行信息 + 操作，下面是提示词 */
 .wcard { background: var(--raised); border-radius: 6px; box-shadow: var(--shadow-card); padding: 12px 14px 14px; margin-top: 10px; }

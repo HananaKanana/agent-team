@@ -237,6 +237,7 @@
 27. [ ] 跨项目占用：项目 A 的测试卡占着 Profile 3 时，项目 B 的 `--account admin` 测试卡不派、卡片显示「等账号 admin」，悬停写「被 A 的 T? 占用」；B 的设置表里 Profile 3 显示「A · T?」；A 的卡提交后约 20 秒内 B 的卡派出；A 的服务停掉后约 3 分钟占用记录失效
 28. [ ] 登录失效：worker 运行 `ateam login-needed --as test-1 --account admin "停在登录页"` 后，卡进入等待答复，提问以「【需要用户决定】」开头、写明在 ego lite 里切到哪个 profile 重新登录；leader 收到事件；设置表里那个 profile 显示「需要登录」和「已登录」按钮，此时别的 `--account admin` 卡不派；点「已登录」后该 profile 回到可分配，等它的 worker 自动收到「用户已重新登录」的答复并继续；分到两个 profile 却不带 `--account` 时提示指明账号
 29. [ ] 平台自带浏览器 + 测试账号：设置选「平台自带」时，带 `--account ceshi` 的测试卡输出「## 浏览器」里写明要用的测试账号，不分 profile、不等待
+30. [ ] 测试浏览器本机通用：设置页「测试浏览器」分组标着「本机通用」，「worker」分组里不再有「测试用的浏览器」；在项目 A 的看板把它改成 ego-browser，打开项目 B 的看板设置（不刷新等约 20 秒，或刷新页面）也显示 ego-browser 和同一张 profile 表，B 的 test worker 新领测试卡输出「## 浏览器：ego-browser」；在 B 改回「平台自带」后 A 也跟着变；`~/.config/ateam/settings.json` 里记着 testBrowser
 
 
 ## 存储与自检

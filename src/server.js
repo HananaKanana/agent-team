@@ -10,7 +10,7 @@ import { createStore } from './store.js';
 import { dataDir, initContext, leaseMs, setHttpServer, setLanUrls, setPort, setStore, store } from './server/context.js';
 import { handle } from './server/http.js';
 import { lanAddresses } from './server/install-info.js';
-import { onChange, pushAll, pushTimer, streams, sweepTick, wakeSoon } from './server/live.js';
+import { onChange, pushAll, pushSoon, pushTimer, streams, sweepTick, wakeSoon } from './server/live.js';
 import { checkExternal } from './server/external.js';
 import { checkRotate, egoSource, publishEgo, recheck, refreshEgoProfiles, rotateSpawn } from './server/agents.js';
 import { checkUpdate, stopServer, UPDATE_EVERY } from './server/update.js';
@@ -49,9 +49,17 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   // 租约在「设置」里可以改小，扫描间隔按最短 1 分钟的租约算
   const sweepTimer = setInterval(sweepTick, Math.min(20000, leaseMs / 3));
   sweepTimer.unref();
-  // 跨项目：写本项目占着的 ego profile、刷新跨项目依赖。有卡在等别的项目（依赖、profile）时唤醒挂着的 worker 重新看一遍
+  // 跨项目：写本项目占着的 ego profile、刷新跨项目依赖。有卡在等别的项目（依赖、profile）时唤醒挂着的 worker 重新看一遍。
+  // 「测试用的浏览器」是本机通用设置，别的项目的看板改了也在这里跟上：重跑自检、读 ego profile、推给看板
+  let browser = store.config().testBrowser;
   const crossTimer = setInterval(() => {
     ensureProject(root);
+    if (store.config().testBrowser !== browser) {
+      browser = store.config().testBrowser;
+      recheck().catch(() => {});
+      if (browser === 'ego') refreshEgoProfiles().catch(() => {});
+      pushSoon();
+    }
     publishEgo();
     checkExternal().catch(() => {}).finally(() => {
       if (store.state.tasks.some((t) => t.status === 'pending' && (t.accounts?.length || t.dependsOn.some((d) => d.includes(':'))))) wakeSoon();

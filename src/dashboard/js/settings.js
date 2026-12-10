@@ -21,7 +21,6 @@ const SETTING_ITEMS = [
   { key: 'claudeSpawn', type: 'bool', roles: 'claudeRoles', label: '部分角色改用 Claude Code', hint: '选中的角色在新的终端窗口中启动 Claude Code，「启动」按钮、菜单栏、leader 的自动启动和换新会话均按此执行；未安装 Claude Code 时改用上方平台。Claude Code 的 worker 与 leader 共用同一份订阅额度。' },
   { key: 'maxWorkers', type: 'int', min: 0, label: '同时在线 worker 上限', hint: 'leader 自动启动 worker 时，在线 worker（含刚启动、尚未加入的）达到该数量后不再启动，避免过多 worker 同时消耗额度。「worker」页的「启动」按钮不受限制，超出时仅作提示。设为 0 表示不限。' },
   { key: 'rotateCtx', type: 'int', min: 0, label: '换新会话的上下文阈值（万 token）', hint: 'worker 连续在同一会话中处理多张任务时，先前的对话会保留在上下文中，此后每次调用都需重新读入，单张任务的消耗随之上升。worker 最近一次调用读入的上下文超过该值时，当前任务通过后不再领取新任务并下线，服务随即在上方选择的平台中启动一个同角色的新 worker 继续处理（该角色暂无可领取的任务时不启动）。仅适用于 DeepSeek Harness 和 Claude Code 的 worker；WorkBuddy 没有本机用量记录，不受影响。设为 0 表示不换。' },
-  { key: 'testBrowser', type: 'choice', options: [['platform', '平台自带'], ['ego', 'ego-browser']], label: '测试用的浏览器', hint: 'test worker 测试和预演、ux worker 查看现状页面时使用的浏览器，派发测试卡时写入任务说明，worker 按此使用。「平台自带」：DeepSeek Harness 使用 dsh-cdp，WorkBuddy 使用其自带的 Chrome 插件。「ego-browser」：两个平台均使用 ego lite 浏览器（需先安装，见「安装」页）。演播按预演时记录的工具执行，更换浏览器后需重新预演。' },
   { key: 'keepOnePerRole', type: 'bool', label: '每个角色至少保留一个 worker', hint: '开启后，某一角色的最后一个 worker 下线需经用户同意（leader 会先行征询）。关闭后 leader 可直接让其下线。' },
   { key: 'keepOneMin', type: 'int', min: 0, label: '最后一个 worker 的保留时长（分钟）', hint: '开启上一项时生效。某一角色超过该时长没有新建或通过的任务，且没有等待依赖的任务、没有正在拆分的需求时，其最后一个 worker 空闲后直接下线，不再向 leader 申请；该角色之后有新任务时按缺人提醒重新启动。设为 0 表示始终保留。' },
   { group: '审卡' },
@@ -35,6 +34,10 @@ const SETTING_ITEMS = [
   { group: 'leader' },
   { key: 'autoNoLeader', type: 'bool', label: 'leader 离线时自动进入无 leader 模式', hint: '关闭时，仅在「帮助 → leader」中点击「下线」后进入。开启时，leader 离线（超过下方时长既未监听也未执行命令）也会自动进入，重新监听或执行命令后自动退出。token 用尽后，leader 的后台监听最多仍会保持约半小时，期间视为在线。' },
   { key: 'leaderAwayMin', type: 'int', label: '离线判定时长（分钟）', hint: '仅在上方自动进入开关开启时生效。' },
+];
+// 本机通用：存在 ~/.config/ateam，本机所有项目共用（ego 的 profile 和账号登记本来就是整机共用的）
+const MACHINE_ITEMS = [
+  { key: 'testBrowser', type: 'choice', options: [['platform', '平台自带'], ['ego', 'ego-browser']], label: '测试用的浏览器', hint: 'test worker 测试和预演、ux worker 查看现状页面时使用的浏览器，派发测试卡时写入任务说明，worker 按此使用。「平台自带」：DeepSeek Harness 使用 dsh-cdp，WorkBuddy 使用其自带的 Chrome 插件。「ego-browser」：两个平台均使用 ego lite 浏览器（需先安装，见「安装」页）。演播按预演时记录的工具执行，更换浏览器后需重新预演。' },
 ];
 let settingsMsg = '';
 export function clearSettingsMsg() { settingsMsg = ''; }
@@ -101,7 +104,7 @@ function egoProfilesSetting() {
     el('div', { class: 'ego-top' },
       el('span', null,
         el('b', null, '测试用 profile'),
-        el('span', { class: 'hint' }, '填写各 profile 已登录的测试账号名，test worker 按任务指定的账号（--account）领用对应 profile，每个 profile 同一时间只供一个任务使用，本机所有项目共用此登记。',
+        el('span', { class: 'hint' }, '填写各 profile 已登录的测试账号名，test worker 按任务指定的账号（--account）领用对应 profile，每个 profile 同一时间只供一个任务使用。',
           el('strong', null, '仅保存账号名，不保存口令。'), '未登记的 profile（包括默认 profile）不会被分配。'),
         info.legacy && list.some((p) => p.active) ? el('span', { class: 'hint' }, '尚未登记任何账号，暂按原规则使用名称以 ateam 开头的 profile。') : null,
         info.error ? el('span', { class: 'hint warn' }, info.error) : null),
@@ -132,48 +135,55 @@ export async function saveSetting(key, value) {
   await poll();
   renderHelper(true);
 }
+// 分组标题；本机通用的分组带「本机通用」标记
+function groupHead(name, machine = false) {
+  return el('div', { class: 'helper-sec' }, el('h4', null, name, machine ? el('span', { class: 'scope-tag', title: '对本机所有项目生效' }, '本机通用') : null));
+}
+function settingRow(it, cfg) {
+  if (it.group) return groupHead(it.group);
+  let input;
+  if (it.type === 'bool') {
+    input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
+    input.checked = !!cfg[it.key];
+    input.addEventListener('change', () => saveSetting(it.key, input.checked));
+  } else if (it.type === 'choice') {
+    input = el('select', { class: 'setting-num' }, it.options.map(([value, label]) => el('option', { value }, label)));
+    input.value = String(cfg[it.key]);
+    input.addEventListener('change', () => saveSetting(it.key, input.value));
+    // Windows 版只支持 ego-browser（服务端也按 ego 处理）
+    if (it.key === 'testBrowser' && data.platform === 'win32') input.disabled = true;
+  } else if (it.type === 'line') {
+    input = el('input', { type: 'text', class: 'setting-text setting-line', spellcheck: 'false', placeholder: it.placeholder || '' });
+    input.value = String(cfg[it.key] ?? '');
+    input.addEventListener('change', () => saveSetting(it.key, input.value));
+  } else if (it.type === 'text') {
+    input = el('textarea', { class: 'setting-text setting-area', rows: '4', spellcheck: 'false', placeholder: it.placeholder || '' });
+    input.value = String(cfg[it.key] ?? '');
+    input.addEventListener('change', () => saveSetting(it.key, input.value));
+  } else {
+    input = el('input', { type: 'number', class: 'setting-num', min: String(it.min ?? 1), step: it.type === 'int' ? '1' : 'any' });
+    input.value = String(cfg[it.key]);
+    input.addEventListener('change', () => saveSetting(it.key, input.value));
+  }
+  input.addEventListener('click', (e) => e.stopPropagation());
+  const hint = it.key === 'testBrowser' && data.platform === 'win32' ? `${it.hint}Windows 版仅支持 ego-browser。` : it.hint;
+  const block = it.type === 'text' || it.type === 'line';
+  const row = el(block ? 'div' : 'label', { class: block ? 'setting setting-block' : 'setting' }, input, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, hint)));
+  if (it.roles && cfg[it.key]) return [row, rolesSetting(it.roles, cfg[it.roles] ?? [])];
+  return it.key === 'testBrowser' && cfg.testBrowser === 'ego' ? [row, egoProfilesSetting()] : row;
+}
 export function settingsPage() {
   const cfg = data.config || {};
   if (!data.config) return el('p', { class: 'hint' }, '当前服务版本不支持设置，请重启 ateam serve。');
   return [
-    el('p', { class: 'tab-hint' }, '以下设置对整个项目生效，修改后立即生效，重启服务后保留。'),
-    SETTING_ITEMS.map((it) => {
-      if (it.group) return el('div', { class: 'helper-sec' }, el('h4', null, it.group));
-      let input;
-      if (it.type === 'bool') {
-        input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
-        input.checked = !!cfg[it.key];
-        input.addEventListener('change', () => saveSetting(it.key, input.checked));
-      } else if (it.type === 'choice') {
-        input = el('select', { class: 'setting-num' }, it.options.map(([value, label]) => el('option', { value }, label)));
-        input.value = String(cfg[it.key]);
-        input.addEventListener('change', () => saveSetting(it.key, input.value));
-        // Windows 版只支持 ego-browser（服务端也按 ego 处理）
-        if (it.key === 'testBrowser' && data.platform === 'win32') input.disabled = true;
-      } else if (it.type === 'line') {
-        input = el('input', { type: 'text', class: 'setting-text setting-line', spellcheck: 'false', placeholder: it.placeholder || '' });
-        input.value = String(cfg[it.key] ?? '');
-        input.addEventListener('change', () => saveSetting(it.key, input.value));
-      } else if (it.type === 'text') {
-        input = el('textarea', { class: 'setting-text setting-area', rows: '4', spellcheck: 'false', placeholder: it.placeholder || '' });
-        input.value = String(cfg[it.key] ?? '');
-        input.addEventListener('change', () => saveSetting(it.key, input.value));
-      } else {
-        input = el('input', { type: 'number', class: 'setting-num', min: String(it.min ?? 1), step: it.type === 'int' ? '1' : 'any' });
-        input.value = String(cfg[it.key]);
-        input.addEventListener('change', () => saveSetting(it.key, input.value));
-      }
-      input.addEventListener('click', (e) => e.stopPropagation());
-      const hint = it.key === 'testBrowser' && data.platform === 'win32' ? `${it.hint}Windows 版仅支持 ego-browser。` : it.hint;
-      const block = it.type === 'text' || it.type === 'line';
-      const row = el(block ? 'div' : 'label', { class: block ? 'setting setting-block' : 'setting' }, input, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, hint)));
-      if (it.roles && cfg[it.key]) return [row, rolesSetting(it.roles, cfg[it.roles] ?? [])];
-      return it.key === 'testBrowser' && cfg.testBrowser === 'ego' ? [row, egoProfilesSetting()] : row;
-    }),
+    el('p', { class: 'tab-hint' }, '修改后立即生效，重启服务后保留。标有「本机通用」的分组对本机所有项目生效，其余只对当前项目生效。'),
+    SETTING_ITEMS.map((it) => settingRow(it, cfg)),
     settingsMsg ? el('p', { class: 'hint' }, settingsMsg) : null,
     el('div', { class: 'helper-sec' }, el('h4', null, '多人协作')),
     syncSettings(),
-    el('div', { class: 'helper-sec' }, el('h4', null, '显示偏好')),
+    groupHead('测试浏览器', true),
+    MACHINE_ITEMS.map((it) => settingRow(it, cfg)),
+    groupHead('显示偏好', true),
     (() => {
       const input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
       input.checked = touchScroll;
@@ -184,7 +194,7 @@ export function settingsPage() {
         try { prefs.set('ateam.touchScroll', touchScroll ? '1' : '0'); } catch {}
       });
       return el('label', { class: 'setting' }, input, el('span', null, el('b', null, '触屏模式'),
-        el('span', { class: 'hint' }, '适用于 Mac 外接触摸屏：在列表、看板和详情面板中按住拖动即可上下或左右滚动。开启后，鼠标拖选文字也会变为滚动（输入框除外，提示词请使用复制按钮）。保存在本机，所有项目通用。')));
+        el('span', { class: 'hint' }, '适用于 Mac 外接触摸屏：在列表、看板和详情面板中按住拖动即可上下或左右滚动。开启后，鼠标拖选文字也会变为滚动（输入框除外，提示词请使用复制按钮）。')));
     })(),
     (() => {
       const input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
@@ -196,7 +206,7 @@ export function settingsPage() {
         renderMain();
       });
       return el('label', { class: 'setting' }, input, el('span', null, el('b', null, '空列收窄'),
-        el('span', { class: 'hint' }, '看板中没有任务的列收窄显示，空间留给有任务的列；关闭后各列等宽。保存在本机，所有项目通用。')));
+        el('span', { class: 'hint' }, '看板中没有任务的列收窄显示，空间留给有任务的列；关闭后各列等宽。')));
     })(),
     (() => {
       const input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
@@ -208,7 +218,7 @@ export function settingsPage() {
         markRelated(null);
       });
       return el('label', { class: 'setting' }, input, el('span', null, el('b', null, '悬停显示依赖关系'),
-        el('span', { class: 'hint' }, '鼠标悬停在任务卡上时，高亮其依赖的任务和下游任务并显示标签。关闭后，卡片上的「等依赖」和右键菜单中的相关任务仍可使用。保存在本机，所有项目通用。')));
+        el('span', { class: 'hint' }, '鼠标悬停在任务卡上时，高亮其依赖的任务和下游任务并显示标签。关闭后，卡片上的「等依赖」和右键菜单中的相关任务仍可使用。')));
     })(),
   ];
 }

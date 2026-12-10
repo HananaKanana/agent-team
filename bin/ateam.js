@@ -46,8 +46,8 @@ const RETRY_INTERVAL_MS = 2000;
 const RETRYABLE = new Set(['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE']);
 const DEFAULT_HOLD_SEC = 90;
 
-const BOOLEAN_FLAGS = new Set(['no-commit', 'keep', 'yes', 'user', 'follow', 'no-changes', 'all', 'user-approved', 'after-task', 'top', 'off', 'todo', 'demo', 'slow', 'stuck', 'lan', 'local', 'json', 'check', 'installer', 'remove']);
-const REPEATABLE_FLAGS = new Set(['accept']);
+const BOOLEAN_FLAGS = new Set(['no-commit', 'keep', 'clear', 'yes', 'user', 'follow', 'no-changes', 'all', 'user-approved', 'after-task', 'top', 'off', 'todo', 'demo', 'slow', 'stuck', 'lan', 'local', 'json', 'check', 'installer', 'remove']);
+const REPEATABLE_FLAGS = new Set(['accept', 'cmd']);
 // 本来就能写多个值（逗号分隔）的参数：写了几遍就合并，不悄悄只留最后一个
 const LIST_FLAGS = new Set(['paths', 'after', 'account']);
 
@@ -111,6 +111,7 @@ leader
   ateam report --job J1 --file report.md
   ateam leader-fix --job J1 "<改了什么>" [--task T3] [--commit <提交号> | --no-commit]（自己直接改了代码：登记到需求上，汇报自动列出，之后的测试卡一并测）
   ateam review build T3 [--keep]（按设置里的「review 编译命令」在临时 worktree 里编译这张卡的提交，报退出码和日志位置）
+  ateam review config [--cmd "[web/] pnpm -C web -r build" ...] [--dir /path/review-{task}] [--clear]（查看或设置 review 编译命令和目录，--cmd 每条一个）
   ateam projects [rename <新项目名>]   本机登记的项目名和目录（跨项目依赖 --after <项目名>:T99 用）
   ateam sync [init [--name <名字>] [--remote origin] | off]   多人协作：看板同步到 git 远程的 ateam/<名字> 分支，看到同事的进度
 
@@ -1101,6 +1102,24 @@ const commands = {
     const { task, commit, restored } = await request('POST', '/api/demo/save', { as, summary, noChanges: !!flags['no-changes'] });
     const what = restored ? '预演没跑完，这次写的操作记录不保存，已还原成上一版' : commit ? `操作记录已提交 ${commit}` : '操作记录没有改动';
     return `演播卡 ${task.id} 收尾完成（${what}），已回到待演播。请运行：ateam wait --as ${as}`;
+  },
+
+  // review 编译的配置：leader 按项目规则里的编译步骤自己填（看板「设置 → review」里同一份）。不带参数时显示当前配置
+  async 'review config'({ flags }) {
+    const patch = {};
+    if (flags.clear) Object.assign(patch, { reviewBuild: '', reviewDir: '' });
+    if (flags.cmd) patch.reviewBuild = flags.cmd.map((c) => String(c).trim()).filter(Boolean).join('\n');
+    if (flags.dir !== undefined) patch.reviewDir = String(flags.dir).trim();
+    let cfg;
+    if (Object.keys(patch).length) cfg = (await request('POST', '/api/settings', patch)).settings;
+    else cfg = (await request('GET', '/api/state')).config;
+    const cmds = String(cfg.reviewBuild ?? '').split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+    return [
+      Object.keys(patch).length ? '已保存，看板「设置 → review」里同步显示。' : '当前的 review 编译配置：',
+      '编译命令：', ...(cmds.length ? cmds.map((c) => `  ${c}`) : ['  （未配置）']),
+      `编译目录：${cfg.reviewDir || '（系统临时目录）'}`,
+      ...(Object.keys(patch).length ? [] : ['', '设置：ateam review config --cmd "[server/] <后端编译命令>" --cmd "[web/] <前端编译命令>" [--dir /path/review-{task}]（--cmd 会整体替换原有命令）']),
+    ].join('\n');
   },
 
   // review 编译：在临时 worktree 里检出这张卡的提交，按设置里的命令逐条编译，报退出码和日志位置，用完删掉 worktree

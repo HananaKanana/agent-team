@@ -244,10 +244,11 @@ ateam job cancel J5 "方向变了，不做了" --user-approved   # 把列出的�
 ateam show T3          # 描述、验收标准、历史、提交列表
 git show <sha>         # 这个任务的改动
 git status --short     # 有没有越界的残留改动（任务路径以外的未提交文件）
+ateam review config --cmd "[web/] pnpm -C web -r build"  # 配置 review 编译命令（不带参数查看）
 ateam review build T3  # 编译：按设置里的「review 编译命令」在临时 worktree 里检出这张卡的提交逐条编译
 ```
 
-**编译用 `ateam review build T3`**，不要每次自己建 worktree、敲命令：它按看板「设置 → review」里配的命令（按路径区分前后端，目录也在那里配）检出这张卡的提交、逐条运行，报每条的退出码和耗时、失败时贴出输出末尾，完整日志留在本机临时目录，结果记到卡的时间线上，用完删掉 worktree（`--keep` 保留）。没配命令时它会提示，请用户在设置里填（项目规则 `## leader` 段写的编译命令可以原样搬过去，前面加上 `[server/]` 这类路径范围）。
+**编译用 `ateam review build T3`**，不要每次自己建 worktree、敲命令：它按看板「设置 → review」里配的命令（按路径区分前后端，目录也在那里配）检出这张卡的提交、逐条运行，报每条的退出码和耗时、失败时贴出输出末尾，完整日志留在本机临时目录，结果记到卡的时间线上，用完删掉 worktree（`--keep` 保留）。**没配命令时由你自己配**：把项目规则里 review 时的编译步骤整理成命令，用 `ateam review config --cmd "[server/] <后端编译命令>" --cmd "[web/] <前端编译命令>"` 写入（每条一个 `--cmd`，行首 `[路径]` 表示只在卡改到这些路径时运行，`--cmd` 会整体替换原有命令；worktree 要放在固定位置时加 `--dir /path/review-{task}`），配完告诉用户一声，用户可以在看板「设置 → review」里改。`ateam review config` 不带参数查看当前配置。
 
 **多仓库模式**（`ateam status` 第一行写着「多仓库模式」，比如项目目录 myapp/ 下有 web/、api/ 两个仓库）：
 - 任务路径写成「仓库目录/子路径」：`--paths api/`、`--paths web/src/`。一个任务尽量只碰一个仓库；跨两个仓库也行，会在每个仓库各提交一次。

@@ -23,7 +23,7 @@ export async function reviewBuildPlan(id) {
   if (!task.commits?.length) throw new AteamError('BAD_STATE', `${task.id} 没有提交，没有可编译的代码。`);
   const cfg = store.config();
   const lines = parseReviewBuild(cfg.reviewBuild);
-  if (!lines.length) throw new AteamError('NEEDS_USER', '还没有配置 review 编译命令。请用户在看板「设置 → review」里填写「review 编译命令」（每行一条，行首 [web/] 表示只在改到这个路径时运行），之后再运行 ateam review build。');
+  if (!lines.length) throw new AteamError('INVALID', '还没有配置 review 编译命令。请把项目规则（ateam rules）里 review 时的编译步骤整理成命令，用 ateam review config --cmd "[server/] <后端编译命令>" --cmd "[web/] <前端编译命令>" 写入（每条一个 --cmd，行首 [路径] 表示只在任务改到这个路径时运行；worktree 需要放在固定位置时加 --dir /path/review-{task}），之后再运行 ateam review build。配置会显示在看板「设置 → review」里，用户可以修改。');
   // 每个仓库取这张卡最后一个提交：同一张卡的提交是先后叠上去的，最后一个就是交付时的样子
   const last = new Map();
   for (const c of task.commits) {

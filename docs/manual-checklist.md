@@ -104,6 +104,7 @@
 16. [ ] review 编译：设置 → review 填「review 编译命令」两行（`[server/] <后端编译>`、`[web/] <前端编译>`），leader 对只改了 web/ 的卡运行 `ateam review build T?`：在临时目录建 worktree、只跑前端那条、输出每条的退出码和耗时以及「跳过」的那条、完整日志位置；卡的时间线多一条「review 编译通过：…」；结束后 `git worktree list` 里没有这个 worktree；加 `--keep` 保留；命令失败时输出末尾 40 行并提示打回；「review 编译目录」填 `/Users/<你>/code/review-{task}` 后 worktree 建在那里；没配命令时提示请用户在设置里填
 17. [ ] leader 直接修改：leader 提交后运行 `ateam leader-fix --job J? "改了什么" --task T?`，输出写明已登记和提交号；那张卡的时间线多一条「leader 直接修改」；之后在这个需求里新派的测试卡领卡输出有「## leader 直接修改（一并测试）」列出这些改动；`ateam report` 提交的汇报里自动多出「## leader 直接修改」一节（汇报里已经写了这一节的不重复加）
 18. [ ] 最后一个 worker 的保留时长：设置里「每个角色至少保留一个 worker」开着、「最后一个 worker 的保留时长」为 30 分钟时，某角色 30 分钟内没有新建或通过的卡、也没有在等依赖的卡，它唯一的 worker 空闲后直接下线，leader 不收到 leave_request；30 分钟内刚通过过卡时照旧申请（事件写「最后一个」）；设为 0 时始终申请
+19. [ ] review 编译配置由 leader 填：清空「review 编译命令」后让 leader 运行 `ateam review build <卡号>`，报错提示用 `ateam review config --cmd …` 按项目规则配置；leader 配好后看板「设置 → review」里显示这些命令（不刷新，几秒内），`ateam review config` 不带参数列出当前命令和目录；「review 编译目录」输入框占满整行
 
 ## 无 leader 模式
 

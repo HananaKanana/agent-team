@@ -290,7 +290,7 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 
 - **开发规范**：开发卡（产品、架构、设计、测试、审卡以外的角色）领到时，输出末尾附一份内置的开发规范：先读相关代码，用 `ateam progress` 报方案，按职责拆文件，只改任务要求的，提交说明附文件清单和「发现但没做」的问题。leader review 时对照方案检查代码结构。项目自己的结构要求（行数上限、目录分层）写在项目规则里。
 - **项目规则**：看板「帮助 → 项目规则」里写每个任务都要遵守的约定（比如不写测试、提交前跑哪条编译命令），可以按角色分段。worker 领到任务时自动附上，改完保存，之后派发的任务马上生效。
-- **review 编译**：leader 运行 `ateam review build T5`，在临时 worktree 里检出这张卡的提交，按「设置 → review 编译命令」逐条编译（每行一条，行首写 `[server/]`、`[web/,packages/]` 的只在这张卡改到这些路径时运行），报每条的退出码和耗时，失败时贴出输出末尾，完整日志在系统临时目录的 `ateam-review-T5.log`；结果记到卡的时间线上，worktree 用完删掉（`--keep` 保留）。worktree 要放在特定位置（比如依赖用相对路径引用别的仓库）时，在「review 编译目录」里写，如 `/Users/me/code/review-{task}`。
+- **review 编译**：leader 运行 `ateam review build T5`，在临时 worktree 里检出这张卡的提交，按「设置 → review 编译命令」逐条编译（每行一条，行首写 `[server/]`、`[web/,packages/]` 的只在这张卡改到这些路径时运行），报每条的退出码和耗时，失败时贴出输出末尾，完整日志在系统临时目录的 `ateam-review-T5.log`；结果记到卡的时间线上，worktree 用完删掉（`--keep` 保留）。worktree 要放在特定位置（比如依赖用相对路径引用别的仓库）时，在「review 编译目录」里写，如 `/Users/me/code/review-{task}`。这两项一般由 leader 自己配：第一次 review build 发现没配时，它按项目规则里的编译步骤运行 `ateam review config --cmd "[server/] …" --cmd "[web/] …" [--dir …]` 写入，你在设置页里能看到、也能改。
 - **leader 直接修改**：leader 自己改了代码（不经 worker）后运行 `ateam leader-fix --job J5 "改了什么"`，登记到需求上（默认带上当前最新的提交号）。汇报时自动附上「leader 直接修改」一节；之后这个需求里新派的测试卡也会列出这些改动，一并测试。
 - **提交检查**：「设置 → 提交检查命令」里每行一条命令（如文件大小、重复代码检查和编译）。开发卡执行 `ateam submit` 时在 worker 一侧的项目目录里依次运行，任一条退出码非 0 就不提交，输出末尾返回给 worker，时间线记录「提交检查未通过 / 通过」。命令可读取 `ATEAM_CHANGED_FILES`（本卡改动的文件，每行一个）、`ATEAM_TASK_PATHS`、`ATEAM_TASK_ID`，用来只检查本卡的改动（大家在同一目录工作，别人未完成的改动也在目录里）。非开发卡不运行。
 - **提交说明**：worker 总结的第一行作为 git 提交标题（`[T5] 一句话`），完整总结留在卡的时间线里。
@@ -600,6 +600,7 @@ ateam cards --job J5     # 看某个需求的全部卡和审卡情况
 ateam note T5 "说明"      # 给正在做 T5 的 worker 补充说明
 ateam message --to backend-1 "内容"   # 直接发给 worker，包括手上没有卡的
 ateam spawn --role frontend   # 在设置的平台里新开一个 worker（leader 要设置里允许才能用，受同时在线上限限制）；加入后 leader 收到 spawn_joined，3 分钟没加入收到 spawn_timeout
+ateam review config --cmd "[web/] pnpm -C web -r build"   # 配置 review 编译命令（不带参数查看）
 ateam review build T5    # 按设置里的命令在临时 worktree 里编译这张卡的提交
 ateam leader-fix --job J5 "改了什么"   # 登记 leader 直接改的代码（汇报和之后的测试卡自动带上）
 ateam watch --follow --projects platform,ai-studio   # 一个监听同时收本机几个项目的事件（每条标项目名）

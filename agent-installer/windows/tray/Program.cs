@@ -535,33 +535,32 @@ namespace Ateam
                     var roles = spawn.List("roles");
                     if (roles.Count > 0)
                     {
-                        var si = new ToolStripMenuItem("启动 worker（" + (spawn.Str("platform") ?? "") + "）");
+                        // 角色 → 平台：这个角色的默认平台排第一、标「默认」，其余平台只对这一次生效，不改设置
+                        var si = new ToolStripMenuItem("启动 worker");
+                        var platforms = spawn.List("platforms");
                         foreach (var r in roles)
                         {
                             var role = r.Str("role") ?? "";
                             var text = role;
                             if (r.Str("label") != null) text += " · " + r.Str("label");
-                            // 不在默认平台启动的角色（设置里改用 Claude Code 的）标出平台
-                            if (r.Str("platform") != null && r.Str("platform") != spawn.Str("platform")) text += " · " + r.Str("platform");
                             if (r.Bool("needed")) text += "（缺少 worker）";
                             if (r.Int("online") > 0) text += " · 在线 " + r.Int("online") + " 个";
-                            Add(si.DropDownItems, text, () => SpawnWorker(p, role), idle);
+                            var def = r.Str("platformKey") ?? "";
+                            // 服务是旧版本（没有平台列表）：点角色直接按默认平台启动
+                            if (platforms.Count == 0) { Add(si.DropDownItems, text, () => SpawnWorker(p, role), idle); continue; }
+                            var ri = new ToolStripMenuItem(text);
+                            foreach (var o in platforms.Where(x => x.Str("key") == def).Concat(platforms.Where(x => x.Str("key") != def)))
+                            {
+                                var key = o.Str("key");
+                                if (key == null) continue;
+                                var label = o.Str("label") ?? key;
+                                // 默认平台不指定，走服务的默认逻辑
+                                if (key == def) Add(ri.DropDownItems, label + "（默认）", () => SpawnWorker(p, role), idle);
+                                else Add(ri.DropDownItems, label, () => SpawnWorker(p, role, key), idle);
+                            }
+                            si.DropDownItems.Add(ri);
                         }
                         sub.Add(si);
-                        // 这一次改用别的平台（与看板「启动」右侧箭头相同，不改设置）
-                        foreach (var o in spawn.List("others"))
-                        {
-                            var key = o.Str("key");
-                            if (key == null) continue;
-                            var oi = new ToolStripMenuItem("改用 " + (o.Str("label") ?? key) + " 启动");
-                            foreach (var r in roles)
-                            {
-                                var role = r.Str("role") ?? "";
-                                var text = role + (r.Str("label") != null ? " · " + r.Str("label") : "");
-                                Add(oi.DropDownItems, text, () => SpawnWorker(p, role, key), idle);
-                            }
-                            sub.Add(oi);
-                        }
                     }
                     sub.Add(new ToolStripSeparator());
                     Label(sub, st.Summary.Strings("lan").Count == 0 ? "局域网访问：未开启" : "局域网访问：已开启（只读）");

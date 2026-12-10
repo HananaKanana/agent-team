@@ -362,35 +362,33 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
                 if fresh && !roles.isEmpty {
                     let spawnMenu = NSMenu()
                     spawnMenu.autoenablesItems = false
+                    // 角色 → 平台：这个角色的默认平台排第一、标「默认」，其余平台只对这一次生效，不改设置
+                    let platforms = st.spawn["platforms"] as? [[String: Any]] ?? []
                     for r in roles {
                         let role = r["role"] as? String ?? ""
                         var text = role
                         if let label = r["label"] as? String { text += " · \(label)" }
-                        // 不在默认平台启动的角色（设置里改用 Claude Code 的）标出平台
-                        if let plat = r["platform"] as? String, plat != (st.spawn["platform"] as? String ?? "") { text += " · \(plat)" }
                         if (r["needed"] as? Bool) == true { text += "（缺少 worker）" }
                         let n = (r["online"] as? NSNumber)?.intValue ?? 0
                         if n > 0 { text += " · 在线 \(n) 个" }
-                        _ = add(text, #selector(spawnWorker(_:)), ["path": p, "role": role], to: spawnMenu, enabled: idle)
+                        let def = r["platformKey"] as? String ?? ""
+                        // 服务是旧版本（没有平台列表）：点角色直接按默认平台启动
+                        if platforms.isEmpty { _ = add(text, #selector(spawnWorker(_:)), ["path": p, "role": role], to: spawnMenu, enabled: idle); continue }
+                        let pm = NSMenu()
+                        pm.autoenablesItems = false
+                        let sorted = platforms.filter { ($0["key"] as? String) == def } + platforms.filter { ($0["key"] as? String) != def }
+                        for o in sorted {
+                            guard let key = o["key"] as? String, let label = o["label"] as? String else { continue }
+                            // 默认平台不指定，走服务的默认逻辑（如设置改用 Claude Code、本机没装时退回默认平台）
+                            _ = add(key == def ? "\(label)（默认）" : label, #selector(spawnWorker(_:)), key == def ? ["path": p, "role": role] : ["path": p, "role": role, "platform": key], to: pm, enabled: idle)
+                        }
+                        let ri = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+                        ri.submenu = pm
+                        spawnMenu.addItem(ri)
                     }
-                    let si = NSMenuItem(title: "启动 worker（\(st.spawn["platform"] as? String ?? "")）", action: nil, keyEquivalent: "")
+                    let si = NSMenuItem(title: "启动 worker", action: nil, keyEquivalent: "")
                     si.submenu = spawnMenu
                     sub.addItem(si)
-                    // 这一次改用别的平台（与看板「启动」右侧箭头相同，不改设置）
-                    for o in st.spawn["others"] as? [[String: Any]] ?? [] {
-                        guard let key = o["key"] as? String, let label = o["label"] as? String else { continue }
-                        let m = NSMenu()
-                        m.autoenablesItems = false
-                        for r in roles {
-                            let role = r["role"] as? String ?? ""
-                            var text = role
-                            if let l = r["label"] as? String { text += " · \(l)" }
-                            _ = add(text, #selector(spawnWorker(_:)), ["path": p, "role": role, "platform": key], to: m, enabled: idle)
-                        }
-                        let oi = NSMenuItem(title: "改用 \(label) 启动", action: nil, keyEquivalent: "")
-                        oi.submenu = m
-                        sub.addItem(oi)
-                    }
                 }
                 // 局域网访问状态
                 if fresh {

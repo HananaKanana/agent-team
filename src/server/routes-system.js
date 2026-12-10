@@ -15,7 +15,8 @@ import { buildReport } from '../usage-report.js';
 import { saveViewPref } from '../view-prefs.js';
 import { dataDir, lanLink, lanUrls, layout, ownersFile, port, root, staleWhy, store, TOOL_DIR } from './context.js';
 import { installInfo } from './install-info.js';
-import { leaderOnline, leaderSeenAt, pushSoon, watchers } from './live.js';
+import { leaderOnline, leaderSeenAt, pushSoon, streams, watchers } from './live.js';
+import { liveProjects } from './projects.js';
 import { readRules, readTestTemplate, writeTestTemplate } from './rules.js';
 import { doctor, egoProfiles, egoView, recheck, refreshEgoProfiles, spawnRoles } from './agents.js';
 import { clearLogin, setProfileAccount } from '../ego-share.js';
@@ -25,6 +26,42 @@ import { digestMessage } from './push.js';
 import { tokensOf, usageHistory, usageReport } from './usage.js';
 import { codeView, syncCfg, syncConfigure, syncRel, syncState, syncStatus, syncTick, syncTop } from './sync.js';
 import { parseOwners, readOwners } from './owners.js';
+
+// 菜单栏程序用的简要状态：待你处理的事（与看板的「待处理」一致）、在线 worker 和手上的卡、局域网只读地址
+function summary() {
+  const st = store.state;
+  const items = attention();
+  return {
+    root, name: basename(root), project: projectName(root), version: ateamVersion(), mode: runMode(),
+    // 开着这个项目看板的标签页数：别的项目的看板据此决定要不要替它发浏览器通知（有人开着就不重复发）
+    viewers: streams.size,
+    leader: { online: leaderOnline(), away: !!store.state.noLeader },
+    // 进行中的需求和进度（已作废的卡不算）
+    jobs: st.jobs.filter((j) => !j.demo && ['planning', 'active', 'awaiting_acceptance'].includes(j.status)).map((j) => {
+      const ts = st.tasks.filter((t) => t.jobId === j.id && t.status !== 'cancelled');
+      return { id: j.id, title: j.title, status: j.status, done: ts.filter((t) => t.status === 'approved').length, total: ts.length };
+    }),
+    workers: st.agents.filter((a) => a.status === 'online').length,
+    working: st.tasks.filter((t) => ['working', 'asking', 'demoing', 'wrapping'].includes(t.status)).length,
+    accept: st.jobs.filter((j) => j.status === 'awaiting_acceptance').length,
+    attention: items.length,
+    items,
+    agents: st.agents.filter((a) => a.status === 'online').map((a) => {
+      const t = a.currentTask ? st.tasks.find((x) => x.id === a.currentTask) : null;
+      // 这次从什么时候开始做：最近一次领取、接手、开始演播或被打回
+      const since = t ? [...t.history].reverse().find((h) => ['claimed', 'handoff', 'demo_started', 'rejected'].includes(h.type))?.ts ?? null : null;
+      // 菜单栏的下线选项要用：已安排做完再下线、是不是这个角色唯一在线的（设置里开着「每个角色至少保留一个」时要提醒）
+      const role = a.role.trim().toLowerCase();
+      const last = store.config().keepOnePerRole !== false && !a.dismiss
+        && st.agents.filter((x) => x.status === 'online' && !x.dismiss && x.role.trim().toLowerCase() === role).length === 1;
+      return { id: a.id, name: a.name || null, role: a.role, stale: !!a.stale, dismiss: !!a.dismiss, last, task: t ? { id: t.id, title: t.title, status: t.status, hash: `${t.jobId}/${t.id}`, since } : null };
+    }),
+    lan: lanUrls,
+    spawn: spawnRoles(),
+    stale: !!staleWhy(),
+    update: updateInfo.newer ? updateInfo.latest : null,
+  };
+}
 
 export const systemRoutes = {
   'GET /api/task-tokens': async (_b, url) => ({ tokens: await tokensOf(store.getTask(url.searchParams.get('id') ?? '')) }),
@@ -96,33 +133,9 @@ export const systemRoutes = {
   },
   // 「安装」页用：本机 DeepSeek Harness 的 skill 目录和 profile、各项是否已经装好。都是现场读出来的，不写死
   'GET /api/install-info': () => installInfo(),
-  // 菜单栏程序用的简要状态：待你处理的事（与看板的「待处理」一致）、在线 worker 和手上的卡、局域网只读地址
-  'GET /api/summary': () => {
-    const st = store.state;
-    const items = attention();
-    return {
-      root, name: basename(root), version: ateamVersion(), mode: runMode(),
-      workers: st.agents.filter((a) => a.status === 'online').length,
-      working: st.tasks.filter((t) => ['working', 'asking', 'demoing', 'wrapping'].includes(t.status)).length,
-      accept: st.jobs.filter((j) => j.status === 'awaiting_acceptance').length,
-      attention: items.length,
-      items,
-      agents: st.agents.filter((a) => a.status === 'online').map((a) => {
-        const t = a.currentTask ? st.tasks.find((x) => x.id === a.currentTask) : null;
-        // 这次从什么时候开始做：最近一次领取、接手、开始演播或被打回
-        const since = t ? [...t.history].reverse().find((h) => ['claimed', 'handoff', 'demo_started', 'rejected'].includes(h.type))?.ts ?? null : null;
-        // 菜单栏的下线选项要用：已安排做完再下线、是不是这个角色唯一在线的（设置里开着「每个角色至少保留一个」时要提醒）
-        const role = a.role.trim().toLowerCase();
-        const last = store.config().keepOnePerRole !== false && !a.dismiss
-          && st.agents.filter((x) => x.status === 'online' && !x.dismiss && x.role.trim().toLowerCase() === role).length === 1;
-        return { id: a.id, name: a.name || null, role: a.role, stale: !!a.stale, dismiss: !!a.dismiss, last, task: t ? { id: t.id, title: t.title, status: t.status, hash: `${t.jobId}/${t.id}`, since } : null };
-      }),
-      lan: lanUrls,
-      spawn: spawnRoles(),
-      stale: !!staleWhy(),
-      update: updateInfo.newer ? updateInfo.latest : null,
-    };
-  },
+  'GET /api/summary': () => summary(),
+  // 本机所有登记项目的摘要（看板页头的项目切换、「全部项目」总览）
+  'GET /api/projects/live': async () => ({ projects: await liveProjects(summary, port) }),
   // 推送到手机：配置（token、密钥只露末几位）、保存一个渠道、发测试消息
   'GET /api/push': () => ({ enabled: pushEnabled(), channels: maskedPush(), digest: readDigest(), prefs: readPrefs(), eventTypes: EVENT_TYPES, digestSections: DIGEST_SECTIONS }),
   // 推哪些事、什么格式

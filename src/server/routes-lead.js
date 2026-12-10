@@ -2,7 +2,7 @@
 
 import { AteamError } from '../errors.js';
 import { addRule, leadRules, needsTidy, rulesFor, unreceived } from '../rules.js';
-import { spawnWorker } from '../spawn.js';
+import { PLATFORM_LABEL, spawnWorker } from '../spawn.js';
 import { root, store } from './context.js';
 import { requireId } from './http.js';
 import { finishWaiter, waiters } from './live.js';
@@ -10,6 +10,7 @@ import { approvedRules, countsChange, knownRoles, readRules } from './rules.js';
 import { spawnOptions, spawnTimes } from './agents.js';
 import { ownersFor } from './owners.js';
 import { checkExternal, normalizeDeps } from './external.js';
+import { reviewBuildPlan } from './review-build.js';
 
 const isExtDep = (d) => String(d).includes(':');
 
@@ -58,6 +59,7 @@ export const leadRoutes = {
     const explicit = b.by === 'user' && ['dsh', 'workbuddy', 'claude'].includes(b.platform) ? b.platform : null;
     const out = await spawnWorker({ root, role: b.role, name: b.name, ...spawnOptions(b.role, explicit) });
     spawnTimes.push(Date.now());
+    if (b.by !== 'user') store.noteSpawn(b.role, PLATFORM_LABEL[out.platform] ?? '');
     return { ...out, over, count: count + 1, max };
   },
   'POST /api/message': (b) => store.messageAgent(String(b.to ?? ''), b.text, b.by === 'user' ? 'user' : 'lead'),
@@ -120,4 +122,8 @@ export const leadRoutes = {
     return { rules: approvedRules(text, !!b.userApproved, `将在 ${section} 段加一条：${rule}。`), section };
   },
   'POST /api/report': (b) => ({ job: store.report(b.jobId, b.report) }),
+  // review 编译：命令行在 leader 那边建 worktree、跑命令（编译要几分钟，不占着服务），这里给出要跑什么、结果记到卡上
+  'GET /api/review-build/plan': async (_b, url) => reviewBuildPlan(url.searchParams.get('id') ?? ''),
+  'POST /api/review-build/record': (b) => ({ task: store.recordReviewBuild(requireId(b), !!b.ok, b.results ?? [], b.log ?? '') }),
+  'POST /api/leader-fix': (b) => store.leaderFix(b.jobId, b.text, b.commit, b.taskId),
 };

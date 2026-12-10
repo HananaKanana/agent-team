@@ -90,7 +90,7 @@ function checkNotify(items) {
   const fresh = items.filter((i) => !notifyDone.has(i.key) && Date.now() - notifySeen.get(i.key) >= NOTIFY_SETTLE_MS);
   if (!fresh.length) return;
   for (const i of fresh) notifyDone.add(i.key);
-  const project = (data.root || '').split('/').filter(Boolean).pop() || '';
+  const project = data.project || (data.root || '').split('/').filter(Boolean).pop() || '';
   const body = fresh.length === 1 ? fresh[0].body : `${fresh.length} 项待处理：${fresh.map((i) => i.text).join('；')}`;
   try {
     const n = new Notification(`ateam${project ? ` · ${project}` : ''}`, { body, tag: `ateam-${project}`, silent: true });
@@ -112,7 +112,7 @@ export async function enableNotify() {
 }
 export function setBadge(text, color) {
   // 开着好几个项目的看板时靠标题区分：项目名放在最后
-  const project = String(data.root ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
+  const project = data.project || (String(data.root ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '');
   const base = project ? `${BASE_TITLE} · ${project}` : BASE_TITLE;
   const key = `${text}|${color}|${base}`;
   if (key === lastBadge) return;

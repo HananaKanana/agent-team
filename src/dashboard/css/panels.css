@@ -324,3 +324,49 @@ select.setting-num { width: auto; text-align: left; }
 .ego-state.login { color: var(--asking); font-weight: 600; }
 .ego-state.off { color: var(--faint); }
 .ego-state.off::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+
+/* 页头项目切换：标题右边一枚胶囊，写当前项目名；别的项目有待处理时带红色计数 */
+.proj-switch { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 220px; padding: 0 8px 0 10px; margin-left: 6px; border: 0; border-radius: 6px;
+  background: var(--sunken); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .12s; }
+.proj-switch[hidden] { display: none; }
+.proj-switch:hover, .proj-switch[aria-expanded="true"] { background: color-mix(in srgb, var(--brand) 14%, var(--sunken)); }
+.proj-switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.proj-switch .proj-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-switch .proj-chev { flex: none; width: 12px; height: 12px; color: var(--faint); transition: transform .15s; }
+.proj-switch[aria-expanded="true"] .proj-chev { transform: rotate(180deg); }
+.proj-dot { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--rework); color: var(--on-color); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 全部项目：从项目切换按钮下面弹出，一个项目一张卡 */
+.proj-pop { right: auto; }
+.proj-pop::before { left: var(--arrow-x, 40px); right: auto; }
+.proj-pop .proj-modal { width: min(560px, calc(100vw - 32px)); max-height: min(78vh, 760px); box-shadow: 0 0 0 1px var(--line), var(--shadow-pop); }
+.proj-list { display: flex; flex-direction: column; gap: 10px; padding-top: 2px; }
+.pc { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--raised); cursor: pointer; transition: border-color .12s, background .12s; }
+.pc:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.pc:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pc.self { border-color: color-mix(in srgb, var(--brand) 40%, transparent); background: color-mix(in srgb, var(--brand) 5%, var(--raised)); }
+.pc.off { cursor: default; background: transparent; border-style: dashed; }
+.pc.off:hover { border-color: var(--line-soft); }
+.pc-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pc-state { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.pc-state.on { background: var(--approved); box-shadow: none; }
+.pc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
+.pc.off .pc-name { color: var(--muted); font-weight: 600; }
+.pc-tag { flex: none; padding: 0 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-ink); font-size: 11px; font-weight: 600; line-height: 18px; }
+.pc-meta { margin-left: auto; flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pc-att { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--rework); color: var(--on-color); font-size: 11.5px; font-weight: 700; }
+.pc-path { padding-left: 16px; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-items, .pc-jobs { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; }
+.pc-items + .pc-jobs { padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.pc-item, .pc-job { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.pc-item:hover, .pc-job:hover { background: var(--raised-hover); }
+.pc-item > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-bul { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rework); }
+.pc-jid { flex: none; width: 36px; color: var(--faint); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-jt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-bar { flex: none; width: 64px; height: 5px; border-radius: 3px; background: linear-gradient(var(--approved), var(--approved)) 0 0 / var(--p, 0%) 100% no-repeat, var(--sunken); }
+.pc-acc { flex: none; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--approved) 14%, transparent); color: var(--approved); font-size: 11px; font-weight: 600; line-height: 18px; }
+.pc-num { flex: none; width: 34px; text-align: right; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.pc-more, .pc-empty { color: var(--faint); font-size: 12px; padding: 2px 0 0; }
+.pc-empty { padding-left: 16px; }
+.setting .setting-line { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 12.5px; }

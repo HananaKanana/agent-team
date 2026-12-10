@@ -8,14 +8,14 @@ import { compactState, depOk, externalDeps, getJob, getTask, leaderOpenedTask, s
 import { overlapsFor, setPeerTasks } from './store/paths.js';
 import {
   acceptJobs, addTask, assignTask, cancel, cancelJob, createJob, editJob, editTask, holdJob, holdTask,
-  report, setPriority
+  leaderFix, report, setPriority
 } from './store/jobs.js';
-import { dismiss, hideAgents, join, keepAgents, keepWaiting, touch } from './store/workers.js';
+import { checkSpawnWaits, dismiss, hideAgents, join, keepAgents, keepWaiting, noteSpawn, touch } from './store/workers.js';
 import { accountWaits, clashes, dispatchOrder, nextFor, waitingInfo } from './store/dispatch.js';
 import {
   addCommits, ask, progress, recordCheckFail, recordSubmit, submitCheckPlan, taskForSubmit
 } from './store/work.js';
-import { answer, approve, reject, release } from './store/review.js';
+import { answer, approve, recordReviewBuild, reject, release } from './store/review.js';
 import { ackNote, messageAgent, noteForHookSession, noteTask, userReply } from './store/notes.js';
 import {
   accountBlock, agentIdOfHookSession, assignEgoProfile, bindHookSession, boundSessions, browserGuard, heldEgoProfiles, loginDone, loginWait, setEgoSource, tabLost
@@ -44,8 +44,8 @@ export function createStore({ state, now, leaseMs, idleMs, onChange, onRotate } 
     get state() { return core.state; },
     get leaseMs() { return config().leaseMin * 60000; },
     config,
-    createJob, editJob, addTask, editTask,
-    join, touch,
+    createJob, editJob, addTask, editTask, leaderFix, recordReviewBuild,
+    join, touch, noteSpawn, checkSpawnWaits,
     nextFor, waitingInfo, progress, ask, submitCheckPlan, recordCheckFail, taskForSubmit, addCommits, recordSubmit,
     pauseDemo, resumeDemo, holdTask, holdJob, acceptJobs, setPriority, assignTask, submitCritique, handleCritique, ruleCritique, noteTask, noteForHookSession, ackNote, assignEgoProfile, browserGuard, tabLost, bindHookSession, agentIdOfHookSession, agentSegments, digestSent, markDigest, boundSessions, setTaskTokens, markRotate, messageAgent, leaderOpenedTask, userReply, critiqueQueue, cards, dispatchOrder, approve, reject, answer, release, cancel, cancelJob, reclaim, hideAgents, dismiss, keepAgents, setSettings, staffingNeeds, checkStaffing, keepWaiting, checkIdle, report, sweep, noteActivity,
     getJob, getTask, pendingActions, takeEvents, overlapsFor, setPeerTasks,

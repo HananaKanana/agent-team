@@ -290,6 +290,8 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 
 - **开发规范**：开发卡（产品、架构、设计、测试、审卡以外的角色）领到时，输出末尾附一份内置的开发规范：先读相关代码，用 `ateam progress` 报方案，按职责拆文件，只改任务要求的，提交说明附文件清单和「发现但没做」的问题。leader review 时对照方案检查代码结构。项目自己的结构要求（行数上限、目录分层）写在项目规则里。
 - **项目规则**：看板「帮助 → 项目规则」里写每个任务都要遵守的约定（比如不写测试、提交前跑哪条编译命令），可以按角色分段。worker 领到任务时自动附上，改完保存，之后派发的任务马上生效。
+- **review 编译**：leader 运行 `ateam review build T5`，在临时 worktree 里检出这张卡的提交，按「设置 → review 编译命令」逐条编译（每行一条，行首写 `[server/]`、`[web/,packages/]` 的只在这张卡改到这些路径时运行），报每条的退出码和耗时，失败时贴出输出末尾，完整日志在系统临时目录的 `ateam-review-T5.log`；结果记到卡的时间线上，worktree 用完删掉（`--keep` 保留）。worktree 要放在特定位置（比如依赖用相对路径引用别的仓库）时，在「review 编译目录」里写，如 `/Users/me/code/review-{task}`。
+- **leader 直接修改**：leader 自己改了代码（不经 worker）后运行 `ateam leader-fix --job J5 "改了什么"`，登记到需求上（默认带上当前最新的提交号）。汇报时自动附上「leader 直接修改」一节；之后这个需求里新派的测试卡也会列出这些改动，一并测试。
 - **提交检查**：「设置 → 提交检查命令」里每行一条命令（如文件大小、重复代码检查和编译）。开发卡执行 `ateam submit` 时在 worker 一侧的项目目录里依次运行，任一条退出码非 0 就不提交，输出末尾返回给 worker，时间线记录「提交检查未通过 / 通过」。命令可读取 `ATEAM_CHANGED_FILES`（本卡改动的文件，每行一个）、`ATEAM_TASK_PATHS`、`ATEAM_TASK_ID`，用来只检查本卡的改动（大家在同一目录工作，别人未完成的改动也在目录里）。非开发卡不运行。
 - **提交说明**：worker 总结的第一行作为 git 提交标题（`[T5] 一句话`），完整总结留在卡的时间线里。
 - **提问**：worker 拿不准时 `ateam ask`，卡进「等待答复」，leader 答复后继续。
@@ -365,6 +367,15 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 
 有事需要你处理时，顶部出现红框按钮「待处理 N」：需求待验收、某个角色缺 worker、有活干时 leader 没连上、worker 无响应、worker 还在做已作废的任务、指派的 worker 不在线、审卡意见等你裁决、服务需要重启、自检没过。点它弹出一个框（打开时会重新自检）：待验收的需求可以勾选后一次「验收通过」，每个都能先点「看汇报」；其它事每件一行，点「去处理」跳过去；能自动修的自检项是「修复」按钮。同时浏览器标签页标题前面显示「(N)」，图标右上角出现红点；服务连不上时显示「(!)」。
 
+### 多个项目
+
+本机每个项目各有一个服务和看板，页头「ateam 调度台」右边的项目名按钮把它们放到一处：
+
+- 别的项目有待处理事项时，按钮上出现红色计数。
+- 点开是「全部项目」：每个项目一张卡，写着是否在运行、在线 worker 和进行中的卡数、待处理事项、进行中的需求和进度（待验收的标出来）。点项目切到它的看板（同一个标签页），点某件待处理事项或某个需求直接跳到对应位置；没运行的项目标「未运行」，在菜单栏里启动。
+- 浏览器通知照常：别的项目没有人开着它的看板时，由当前看板替它发，标题写项目名，点通知切过去。
+- 项目名就是跨项目依赖里写的名字（`ateam projects` 查看、`ateam projects rename` 修改）。
+
 ### Token 用量
 
 - **卡和需求**：卡详情里「Token」一行显示这张卡用了多少 token（总量，以及输入、缓存命中、输出和模型调用次数），用量明显偏高时标出倍数。需求概览里的 Token 合计点开是只含这个需求的用量页：合计、每天的柱状图、每张卡、按角色和按 worker。
@@ -382,9 +393,10 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 | | 允许 leader 自动启动 worker；启动 worker 的平台（DeepSeek Harness / WorkBuddy）；部分角色改用 Claude Code（打开后选角色）；同时在线 worker 上限（只限 leader 自动启动，0 为不限） | 关；DeepSeek Harness；关（打开后默认架构、设计）；5 |
 | | 换新会话的上下文阈值：worker 读入的上下文超过它时，手上的卡通过后换一个新会话接着领（0 为不换） | 15 万 token |
 | | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用 | 平台自带 |
-| | 每个角色至少保留一个 worker：最后一个下线要你同意 | 开 |
+| | 每个角色至少保留一个 worker：最后一个下线要你同意；保留时长：这个角色超过这么久没有新卡（也没有在等依赖的卡、正在拆卡的需求），最后一个也直接下线，不再申请（0 为一直保留） | 开；30 分钟 |
 | 审卡 | 审核完成后自动下线 | 关 |
 | review | 提交检查命令、单条命令超时 | 空；15 分钟 |
+| | review 编译命令（`ateam review build` 用，行首 `[web/]` 限定路径）、review 编译目录（`{task}` 换成卡号，空为系统临时目录） | 空；空 |
 | | 打回次数上限：到了就挂起 | 3 |
 | leader | leader 离线时自动进入无 leader 模式、离线判定时长 | 关；10 分钟 |
 
@@ -587,7 +599,11 @@ ateam jobs --grep 公告    # 翻看已验收的历史需求（--all 包括没�
 ateam cards --job J5     # 看某个需求的全部卡和审卡情况
 ateam note T5 "说明"      # 给正在做 T5 的 worker 补充说明
 ateam message --to backend-1 "内容"   # 直接发给 worker，包括手上没有卡的
-ateam spawn --role frontend   # 在设置的平台里新开一个 worker（leader 要设置里允许才能用，受同时在线上限限制）
+ateam spawn --role frontend   # 在设置的平台里新开一个 worker（leader 要设置里允许才能用，受同时在线上限限制）；加入后 leader 收到 spawn_joined，3 分钟没加入收到 spawn_timeout
+ateam review build T5    # 按设置里的命令在临时 worktree 里编译这张卡的提交
+ateam leader-fix --job J5 "改了什么"   # 登记 leader 直接改的代码（汇报和之后的测试卡自动带上）
+ateam watch --follow --projects platform,ai-studio   # 一个监听同时收本机几个项目的事件（每条标项目名）
+ateam --project platform status   # 任何命令加 --project 就发给本机那个项目
 ateam dismiss --all --user-approved   # 让 worker 全部下线（也可以 --role frontend 或指定编号）
 ateam critique agree T5 "打算怎么改" --basis "依据"   # leader 回复审卡意见（不同意用 dispute）
 ateam rules              # 查看项目规则；ateam rules add "提交前先跑一遍编译" 加一条

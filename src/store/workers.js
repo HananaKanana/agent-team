@@ -28,6 +28,29 @@ function claimId(role, wantId) {
   return { id: newAgentId(role), refused: `编号 ${wantId} ${why}` };
 }
 
+// leader 用 ateam spawn 开的 worker：记下在等哪个角色加入。加入时推一条事件告诉 leader（worker_joined 本身不推），
+// 过了 SPAWN_WAIT_MS 还没加入也推一条，让 leader 知道窗口可能没开起来。只记 leader 开的，用户在看板上点的不通知 leader
+const SPAWN_WAIT_MS = 3 * 60 * 1000;
+export function noteSpawn(role, platform = '') {
+  (state.spawnWaits ??= []).push({ role: String(role).trim(), platform, at: now() });
+  changed();
+}
+function spawnJoined(agent) {
+  const list = state.spawnWaits ?? [];
+  const i = list.findIndex((w) => sameRole(w.role, agent.role));
+  if (i < 0) return;
+  const [w] = list.splice(i, 1);
+  emit('spawn_joined', { agentId: agent.id, text: `你启动的 ${agent.role} worker 已加入，编号 ${agent.id}（启动后 ${Math.max(1, Math.round((now() - w.at) / 1000))} 秒）` });
+}
+export function checkSpawnWaits() {
+  const list = state.spawnWaits ?? [];
+  const late = list.filter((w) => now() - w.at > SPAWN_WAIT_MS);
+  if (!late.length) return;
+  state.spawnWaits = list.filter((w) => !late.includes(w));
+  for (const w of late) emit('spawn_timeout', { text: `${Math.round(SPAWN_WAIT_MS / 60000)} 分钟前启动的 ${w.role} worker${w.platform ? `（${w.platform}）` : ' '}还没有加入：窗口可能没有打开或卡在登录、授权提示上。请告诉用户看一下，需要时再启动一次。` });
+  changed();
+}
+
 export function join(role, name = '', wantId = '') {
   role = requireText(role, '角色（--role）');
   if (['lead', 'leader'].includes(role.toLowerCase())) throw new AteamError('INVALID', `${role} 是 leader 专用的名字（项目规则里 ## leader 段只给 leader），worker 请用别的角色名。`);
@@ -48,6 +71,7 @@ export function join(role, name = '', wantId = '') {
     if (name) revive.name = name;
     const who = revive.name ? `${revive.name}（${revive.id}）` : revive.id;
     emit('worker_joined', { agentId: revive.id, text: `${who}，角色 ${role}，重新加入` });
+    spawnJoined(revive);
     changed();
     return { ...revive, rejoined: true };
   }
@@ -56,6 +80,7 @@ export function join(role, name = '', wantId = '') {
   state.agents.push(agent);
   const who = name ? `${name}（${agent.id}）` : agent.id;
   emit('worker_joined', { agentId: agent.id, text: `${who}，角色 ${role}，加入` });
+  spawnJoined(agent);
   changed();
   return refused ? { ...agent, refused } : agent;
 }

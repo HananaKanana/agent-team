@@ -342,6 +342,7 @@ function footer(agentId, task, kind, tpl, browser, egoProfile, result = {}) {
     ...(work && isUxRole(task.role) && fresh ? uxGuide(agentId, task, kind !== 'rejected') : []),
     ...(task && task.kind !== 'demo' && isBrowserRole(task.role) && browser ? browserSection(browser, { space: task.id, agentId, profile: egoProfile, accounts: task.accounts ?? [] }) : []),
     ...(work && isTestRole(task.role) && fresh ? uiSection(result.uis, { test: true }) : []),
+    ...(work && isTestRole(task.role) && fresh && result.leaderFixes?.length ? ['', '## leader 直接修改（一并测试）', '', 'leader 在这个需求里直接改过下面这些代码，没有对应的开发卡。和这张卡的验收标准相关的，测试时一并覆盖，报告里单列结果：', ...result.leaderFixes.map((f) => `- ${f.text}${f.taskId ? `（${f.taskId}）` : ''}${f.commit ? `，提交 ${f.commit}` : ''}`)] : []),
     ...(task && task.kind !== 'demo' && isTestRole(task.role) ? testProgressRule(agentId, task, ['task', 'handoff', 'own'].includes(kind), tpl) : []),
   ].join('\n');
 }
@@ -670,6 +671,9 @@ const EVENT_HINT = {
   critique: (e) => `先不要改卡。ateam show ${e.taskId} 看意见和依据，想清楚后回复，都要带依据：同意就 ateam critique agree ${e.taskId} "<打算怎么改>" --basis "<依据>"，不同意就 ateam critique dispute ${e.taskId} "<理由>" --basis "<依据>"。由用户在看板上决定`,
   critique_ruling: (e) => `用户已决定，照做：待领取/已挂起的卡 ateam task edit ${e.taskId} ... 改；进行中的 ateam note ${e.taskId} "<补充说明>" 告诉 worker；已完成的加修复任务。做完 ateam critique done ${e.taskId} "<改了什么>"`,
   question: (e) => `回答：ateam answer ${e.taskId} "<答复>"`,
+  ext_dep_met: () => '不用操作，卡会照常派发；需要人手时按缺人提醒启动 worker',
+  spawn_joined: () => '不用操作，它会自己领卡',
+  spawn_timeout: () => '告诉用户看一下刚启动的窗口（是否打开、是否停在登录或授权提示上）；需要的话再 ateam spawn 一次',
   user_reply: (e) => (e.kind === 'answer'
     ? `用户已经直接答复，worker 会收到，你不用再 answer。用户的答复改变了任务要求的话，同步改卡（ateam task edit）或 ateam note ${e.taskId} 补充`
     : e.kind === 'review'

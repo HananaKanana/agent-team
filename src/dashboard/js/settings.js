@@ -23,11 +23,14 @@ const SETTING_ITEMS = [
   { key: 'rotateCtx', type: 'int', min: 0, label: '换新会话的上下文阈值（万 token）', hint: 'worker 连续在同一会话中处理多张任务时，先前的对话会保留在上下文中，此后每次调用都需重新读入，单张任务的消耗随之上升。worker 最近一次调用读入的上下文超过该值时，当前任务通过后不再领取新任务并下线，服务随即在上方选择的平台中启动一个同角色的新 worker 继续处理（该角色暂无可领取的任务时不启动）。仅适用于 DeepSeek Harness 和 Claude Code 的 worker；WorkBuddy 没有本机用量记录，不受影响。设为 0 表示不换。' },
   { key: 'testBrowser', type: 'choice', options: [['platform', '平台自带'], ['ego', 'ego-browser']], label: '测试用的浏览器', hint: 'test worker 测试和预演、ux worker 查看现状页面时使用的浏览器，派发测试卡时写入任务说明，worker 按此使用。「平台自带」：DeepSeek Harness 使用 dsh-cdp，WorkBuddy 使用其自带的 Chrome 插件。「ego-browser」：两个平台均使用 ego lite 浏览器（需先安装，见「安装」页）。演播按预演时记录的工具执行，更换浏览器后需重新预演。' },
   { key: 'keepOnePerRole', type: 'bool', label: '每个角色至少保留一个 worker', hint: '开启后，某一角色的最后一个 worker 下线需经用户同意（leader 会先行征询）。关闭后 leader 可直接让其下线。' },
+  { key: 'keepOneMin', type: 'int', min: 0, label: '最后一个 worker 的保留时长（分钟）', hint: '开启上一项时生效。某一角色超过该时长没有新建或通过的任务，且没有等待依赖的任务、没有正在拆分的需求时，其最后一个 worker 空闲后直接下线，不再向 leader 申请；该角色之后有新任务时按缺人提醒重新启动。设为 0 表示始终保留。' },
   { group: '审卡' },
   { key: 'criticAutoLeave', type: 'bool', label: '审核完成后自动下线', hint: '审卡 worker 审核完所有待审任务后自动下线（新启动的同样适用），有新任务需审核时再启动。关闭后审卡 worker 常驻，仅在用户要求时下线。' },
   { group: 'review' },
   { key: 'submitChecks', type: 'text', label: '提交检查命令', placeholder: 'bash build-tools/scripts/check-size.sh\nbash build-tools/scripts/check-dup.sh', hint: '开发任务执行 ateam submit 时，在 worker 一侧的项目目录中逐行运行以下命令，任一命令退出码非 0 即拒绝提交，并将输出末尾返回给 worker；时间线记录检查结果。每行一条，以 # 开头的行忽略；留空表示不检查。命令可读取环境变量 ATEAM_CHANGED_FILES（本任务改动的文件，每行一个）与 ATEAM_TASK_PATHS（任务路径），用于只检查本任务的改动。测试、产品、架构任务不运行。' },
-  { key: 'submitCheckMin', type: 'int', label: '单条检查命令超时（分钟）', hint: '单条命令超过该时长未结束即视为未通过。' },
+  { key: 'submitCheckMin', type: 'int', label: '单条检查命令超时（分钟）', hint: '单条命令超过该时长未结束即视为未通过。同时用作 review 编译中单条命令的超时。' },
+  { key: 'reviewBuild', type: 'text', label: 'review 编译命令', placeholder: '[server/] JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn -q -DskipTests package\n[web/] pnpm -C web install --frozen-lockfile && pnpm -C web -r build', hint: 'leader 执行 ateam review build <任务> 时，在临时 worktree 中检出该任务的提交，并在 worktree 根目录逐行运行以下命令，任一命令失败即停止；退出码、耗时和日志位置写入任务时间线，worktree 用完即删除。行首以 [路径] 限定范围（多个用逗号分隔），仅当任务改动涉及这些路径时运行。每行一条，以 # 开头的行忽略。' },
+  { key: 'reviewDir', type: 'line', label: 'review 编译目录', placeholder: '/Users/me/code/review-{task}', hint: 'worktree 所在目录，{task} 替换为任务编号。依赖相对路径引用其他仓库时（如 link:../../../platform），需放在与项目同级的目录。留空使用系统临时目录。' },
   { key: 'rejectLimit', type: 'int', label: '打回次数上限', hint: '同一任务被打回达到该次数后停止自动派发并挂起，转由 leader 处理（改写任务或直接修改）。' },
   { group: 'leader' },
   { key: 'autoNoLeader', type: 'bool', label: 'leader 离线时自动进入无 leader 模式', hint: '关闭时，仅在「帮助 → leader」中点击「下线」后进入。开启时，leader 离线（超过下方时长既未监听也未执行命令）也会自动进入，重新监听或执行命令后自动退出。token 用尽后，leader 的后台监听最多仍会保持约半小时，期间视为在线。' },
@@ -147,6 +150,10 @@ export function settingsPage() {
         input.addEventListener('change', () => saveSetting(it.key, input.value));
         // Windows 版只支持 ego-browser（服务端也按 ego 处理）
         if (it.key === 'testBrowser' && data.platform === 'win32') input.disabled = true;
+      } else if (it.type === 'line') {
+        input = el('input', { type: 'text', class: 'setting-text setting-line', spellcheck: 'false', placeholder: it.placeholder || '' });
+        input.value = String(cfg[it.key] ?? '');
+        input.addEventListener('change', () => saveSetting(it.key, input.value));
       } else if (it.type === 'text') {
         input = el('textarea', { class: 'setting-text setting-area', rows: '4', spellcheck: 'false', placeholder: it.placeholder || '' });
         input.value = String(cfg[it.key] ?? '');
@@ -158,7 +165,8 @@ export function settingsPage() {
       }
       input.addEventListener('click', (e) => e.stopPropagation());
       const hint = it.key === 'testBrowser' && data.platform === 'win32' ? `${it.hint}Windows 版仅支持 ego-browser。` : it.hint;
-      const row = el(it.type === 'text' ? 'div' : 'label', { class: it.type === 'text' ? 'setting setting-block' : 'setting' }, input, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, hint)));
+      const block = it.type === 'text' || it.type === 'line';
+      const row = el(block ? 'div' : 'label', { class: block ? 'setting setting-block' : 'setting' }, input, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, hint)));
       if (it.roles && cfg[it.key]) return [row, rolesSetting(it.roles, cfg[it.roles] ?? [])];
       return it.key === 'testBrowser' && cfg.testBrowser === 'ego' ? [row, egoProfilesSetting()] : row;
     }),

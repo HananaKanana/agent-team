@@ -9,6 +9,8 @@ import { emit } from './common.js';
 const SETTINGS = {
   criticAutoLeave: { type: 'bool', def: () => false },
   keepOnePerRole: { type: 'bool', def: () => true },
+  // 「每个角色至少保留一个」的期限：该角色这么多分钟没有新卡，最后一个也直接下线。0 = 一直保留
+  keepOneMin: { type: 'int', min: 0, max: 1440, def: () => 30 },
   leaseMin: { type: 'num', min: 1, max: 240, def: () => defaultLeaseMs / 60000 },
   idleMin: { type: 'num', min: 1, max: 240, def: () => defaultIdleMs / 60000 },
   rejectLimit: { type: 'int', min: 1, max: 10, def: () => 3 },
@@ -38,6 +40,10 @@ const SETTINGS = {
   // 提交检查：开发卡 ateam submit 时在 worker 那边依次运行的命令（一行一条），有一条退出码非 0 就不提交。空 = 不检查
   submitChecks: { type: 'text', def: () => '' },
   submitCheckMin: { type: 'int', min: 1, max: 120, def: () => 15 },
+  // review 编译：leader 运行 ateam review build T? 时，在临时 worktree 里逐行运行的命令。行首写 [web/,packages/] 表示只在卡改到这些路径时运行
+  reviewBuild: { type: 'text', def: () => '' },
+  // review 编译的 worktree 放在哪：{task} 换成卡号。空 = 系统临时目录下的 ateam-review-<卡号>
+  reviewDir: { type: 'text', def: () => '' },
 };
 
 export function config() {

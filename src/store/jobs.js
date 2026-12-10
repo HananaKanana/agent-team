@@ -315,7 +315,9 @@ export function report(jobId, markdown) {
   if (unfinished.length > 0) {
     throw new AteamError('BAD_STATE', `需求 ${job.id} 还有未通过的任务：${unfinished.map((t) => `${t.id}（${t.status}）`).join('、')}。全部通过后才能提交汇报。`);
   }
-  job.report = markdown;
+  // leader 直接改过代码：汇报里没写这一节就自动补上（用户验收时要知道哪些改动没经过 worker 和 review）
+  const fixes = leaderFixSection(job);
+  job.report = fixes && !markdown.includes('## leader 直接修改') ? `${markdown.trimEnd()}\n\n${fixes}\n` : markdown;
   job.status = 'awaiting_acceptance';
   job.updatedAt = now();
   changed();
@@ -339,4 +341,25 @@ export function acceptJobs(ids) {
   }
   changed();
   return jobs;
+}
+// leader 直接改了代码（不经 worker）：记在需求上。汇报时自动附上「leader 直接修改」一节，
+// 之后这个需求里新派的测试卡也会看到这些改动，测试时一并覆盖
+export function leaderFix(jobId, text, commit = '', taskId = '') {
+  const job = liveJob(jobId);
+  text = requireText(text, '修改说明');
+  commit = String(commit ?? '').trim();
+  if (commit && !/^([\w.-]+@)?[0-9a-f]{6,40}$/i.test(commit)) throw new AteamError('INVALID', `提交号 ${commit} 的格式不对，写 git 提交号（多仓库写 仓库@提交号）。`);
+  taskId = String(taskId ?? '').trim();
+  const task = taskId ? getTask(taskId) : null;
+  if (task && task.jobId !== job.id) throw new AteamError('INVALID', `任务 ${task.id} 不属于需求 ${job.id}。`);
+  const fix = { at: now(), text, ...(commit ? { commit } : {}), ...(task ? { taskId: task.id } : {}) };
+  (job.leaderFixes ??= []).push(fix);
+  if (task) addHistory(task, 'leader_fix', 'lead', text, commit || undefined);
+  job.updatedAt = now();
+  changed();
+  return { job, fix };
+}
+export function leaderFixSection(job) {
+  if (!job.leaderFixes?.length) return '';
+  return ['## leader 直接修改', '', ...job.leaderFixes.map((f) => `- ${f.text}${f.taskId ? `（${f.taskId}）` : ''}${f.commit ? ` · 提交 ${f.commit}` : ''}`)].join('\n');
 }

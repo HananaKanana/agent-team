@@ -128,6 +128,8 @@ export function withRules(result, agentId) {
     }
   }
   const job = store.state.jobs.find((j) => j.id === result.task.jobId);
+  // 测试卡：leader 在这个需求里直接改过代码的，一并测到（这些改动没经过 worker，也没有对应的卡）
+  if (result.task.kind !== 'demo' && isTestRole(result.task.role) && job?.leaderFixes?.length) out.leaderFixes = job.leaderFixes;
   if (job?.description?.trim()) out.job = { id: job.id, title: job.title, description: job.description.trim() };
   // 演播卡：附上脚本全文，worker 不用自己去找文件
   if (result.task.kind === 'demo') {

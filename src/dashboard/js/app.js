@@ -19,6 +19,7 @@ import { closeCardMenu, openCardMenu, openJobMenu } from './menu.js';
 import { closeSpotlight, spot } from './search.js';
 import { closeConfirm, renderDecideDialog, renderStaleDialog } from './dialogs.js';
 import { closeReport, renderReport } from './report.js';
+import { closeProjects, projectsOpen, renderProjectButton } from './projects.js';
 import {
   attentionOpen, closeAttention, enableNotify, renderAttention, renderAttentionList, setBadge,
   toggleAttention
@@ -112,6 +113,7 @@ export async function poll() {
       setData(JSON.parse(json));
       lastJson = json;
       render();
+      renderProjectButton();
     } else {
       renderWorkers(); // 只刷新「心跳 N 分钟前」
     }
@@ -128,6 +130,7 @@ document.addEventListener('keydown', (e) => {
   if (showDlg) { closeShowDialog(); return; }
   if (assignOpen) { closeAssign(); return; }
   if (attentionOpen) { closeAttention(); return; }
+  if (projectsOpen) { closeProjects(); return; }
   if (helper.open) { closeHelper(); return; }
   if (usageOpen) { closeUsage(); return; }
   if (peersOpen) { closePeers(); return; }
@@ -138,6 +141,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#card-menu')) closeCardMenu();
   if (attentionOpen && !e.target.closest('#attention, #attention-list')) closeAttention();
+  if (projectsOpen && !e.target.closest('#proj-btn, #proj-pop')) closeProjects();
   if (helper.open && !e.target.closest('#helper, #helper-btn')) { closeHelper(); }
   if (assignOpen && !e.target.closest('.assign-picker')) closeAssign();
   if (!view.task) return;

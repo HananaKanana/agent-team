@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { detectRepos, ensureGitignore } from './git.js';
-import { rememberProject } from './install.js';
+import { ensureProject, rememberProject } from './install.js';
 import { loadState, saveState } from './persist.js';
 import { createStore } from './store.js';
 import { dataDir, initContext, leaseMs, setHttpServer, setLanUrls, setPort, setStore, store } from './server/context.js';
@@ -51,6 +51,7 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   sweepTimer.unref();
   // 跨项目：写本项目占着的 ego profile、刷新跨项目依赖。有卡在等别的项目（依赖、profile）时唤醒挂着的 worker 重新看一遍
   const crossTimer = setInterval(() => {
+    ensureProject(root);
     publishEgo();
     checkExternal().catch(() => {}).finally(() => {
       if (store.state.tasks.some((t) => t.status === 'pending' && (t.accounts?.length || t.dependsOn.some((d) => d.includes(':'))))) wakeSoon();

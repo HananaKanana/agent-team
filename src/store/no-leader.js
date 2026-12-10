@@ -96,6 +96,14 @@ export function checkStaffing() {
 // 空闲超过 idleMs 的 worker 向 leader 申请下线，省得空等浪费 token；每段空闲只申请一次。
 // last：它是本角色最后一个在线 worker，下线需要 leader 和用户都同意。
 // leaderAway：leader 没连着（不在监听、近几分钟也没操作）。这时申请下线没人批，空闲的 worker 直接下线
+// 这个角色最近 keepOneMin 分钟内没有新卡（新建或通过都算）。0 = 一直保留最后一个
+function roleQuiet(role) {
+  const min = config().keepOneMin;
+  if (!min) return false;
+  const latest = Math.max(0, ...state.tasks.filter((t) => sameRole(t.role, role))
+    .flatMap((t) => t.history.filter((h) => h.type === 'created' || h.type === 'approved').map((h) => new Date(h.ts).getTime() || 0)));
+  return now() - latest >= min * 60000;
+}
 export function checkIdle({ leaderAway = false } = {}) {
   let dirty = false;
   // 暂停领取的卡（单张或整个需求）、依赖还没全部通过的卡现在都领不了，不算这个角色还有活。
@@ -131,16 +139,22 @@ export function checkIdle({ leaderAway = false } = {}) {
     } else if (!agent.leaveAsked && now() - agent.idleSince >= config().idleMin * 60000) {
       agent.leaveAsked = true;
       // 「最后一个」只在设置要求保留时才算数，关了就和普通申请一样，leader 自己决定
-      const last = config().keepOnePerRole && onlineOfRole(agent.role).length === 1;
+      const onlyOne = config().keepOnePerRole && onlineOfRole(agent.role).length === 1;
       const who = agent.name ? `${agent.name}（${agent.id}）` : agent.id;
       const min = Math.round((now() - agent.idleSince) / 60000);
       const blocked = state.tasks.filter((t) => t.status === 'pending' && !t.onHold && !heldJobs.has(t.jobId) && sameRole(t.role, agent.role)).map((t) => t.id);
       // 不是最后一个、也没有在等依赖的卡、没有正在拆卡的需求：这个角色近期没活，直接下线，不用叫 leader。
       // 之后又有这个角色的卡时，缺人会触发 staffing_needed 再开
       const planning = state.jobs.some((j) => !j.demo && j.status === 'planning');
+      // 最后一个 worker 的保护有期限：这个角色超过 keepOneMin 分钟没有新卡（新建或通过），也没有在等依赖的卡、没有正在拆卡的需求，
+      // 就不再拦它，和普通空闲一样直接下线，不叫 leader
+      const quietRole = onlyOne && !blocked.length && !planning && roleQuiet(agent.role);
+      const last = onlyOne && !quietRole;
       if (!last && !blocked.length && !planning && !agent.dismiss) {
         agent.dismiss = true;
-        emit('worker_auto_leave', { agentId: agent.id, text: `${who} 空闲 ${min} 分钟，${agent.role} 角色没有待做的卡，已自动下线` });
+        emit('worker_auto_leave', { agentId: agent.id, text: quietRole
+          ? `${who} 空闲 ${min} 分钟，是 ${agent.role} 角色最后一个 worker，但该角色 ${config().keepOneMin} 分钟内没有新卡，已自动下线`
+          : `${who} 空闲 ${min} 分钟，${agent.role} 角色没有待做的卡，已自动下线` });
         dirty = true;
         continue;
       }

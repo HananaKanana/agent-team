@@ -98,3 +98,12 @@ export function release(taskId) {
   return task;
 }
 
+
+// review 编译的结果记到卡的时间线上（leader 的命令行跑完后报回来）
+export function recordReviewBuild(taskId, ok, results = [], log = '') {
+  const task = getTask(taskId);
+  const list = (Array.isArray(results) ? results : []).slice(0, 20).map((r) => `${String(r.command ?? '').slice(0, 200)}：${r.code === 0 ? '通过' : String(r.why ?? `退出码 ${r.code}`).slice(0, 80)}（${Number(r.sec) || 0} 秒）`);
+  addHistory(task, 'check', 'lead', `review 编译${ok ? '通过' : '未通过'}：${list.join('；') || '没有要运行的命令'}${log ? `。日志：${String(log).slice(0, 300)}` : ''}`);
+  changed();
+  return task;
+}

@@ -218,6 +218,7 @@ export async function sweepTick() {
     store.expireDemoRequests();
     store.checkIdle({ leaderAway: !leaderOnline() || !!store.state.noLeader });
     store.checkStaffing();
+    store.checkSpawnWaits();
   } finally {
     sweeping = false;
   }

@@ -339,9 +339,17 @@ function uniqueName(list, want, path) {
     if (!taken.has(name.toLowerCase())) return name;
   }
 }
+// 先写临时文件再改名：几个服务同时启动时不会读到写了一半的文件（同时写的那一份可能丢，由 ensureProject 补上）
 function writeProjects(list) {
   mkdirSync(configDir(), { recursive: true });
-  writeFileSync(projectsFile(), `${JSON.stringify({ projects: list }, null, 2)}\n`);
+  const tmp = `${projectsFile()}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ projects: list }, null, 2)}\n`);
+  renameSync(tmp, projectsFile());
+}
+// 服务运行中定时检查自己还在列表里（几个服务同时启动、同时写列表时可能被别人覆盖掉），不在就补上
+export function ensureProject(root) {
+  const path = resolve(root);
+  if (!readProjects().some((p) => p.path === path && p.name)) rememberProject(root);
 }
 export function rememberProject(root) {
   try {

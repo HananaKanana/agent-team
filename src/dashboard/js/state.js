@@ -17,7 +17,7 @@ export const HISTORY = {
   approved: ['通过', 'approved'], rejected: ['打回', 'rework'], handoff: ['离线交接', 'held'],
   held: ['挂起', 'held'], released: ['放回', 'pending'], edited: ['修改', 'pending'], cancelled: ['作废', 'cancelled'],
   demo_ended: ['运行结束', 'approved'], demo_saved: ['操作记录', 'approved'],
-  note: ['补充说明', 'pending'], note_delivered: ['已送达', 'working'], critique: ['审卡', 'held'], demo_paused: ['暂停', 'asking'], demo_resumed: ['继续', 'working'], parked: ['转做其他任务', 'held'], profile: ['浏览器 profile', 'working'], check: ['提交检查', 'submitted'],
+  note: ['补充说明', 'pending'], note_delivered: ['已送达', 'working'], critique: ['审卡', 'held'], demo_paused: ['暂停', 'asking'], demo_resumed: ['继续', 'working'], parked: ['转做其他任务', 'held'], profile: ['浏览器 profile', 'working'], check: ['检查', 'submitted'], leader_fix: ['leader 直接修改', 'rework'],
 };
 // 演播卡的状态：名称、lozenge 颜色
 export const DEMO_STATUS = { ready: ['待演播', 'pending'], queued: ['等待开始', 'asking'], demoing: ['演播中', 'working'], wrapping: ['收尾中', 'submitted'], cancelled: ['已作废', 'cancelled'] };

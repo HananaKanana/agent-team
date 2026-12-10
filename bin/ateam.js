@@ -2,10 +2,12 @@
 // ateam 命令行：leader 和 worker 与服务交互的唯一方式。输出是给大模型读的 markdown 文本。
 // 退出码：0 成功；1 业务错误；2 服务不可达。
 import { formatDoctor } from '../src/doctor.js';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { projectByName, readProjects } from '../src/install.js';
 import {
   formatCards, formatError, formatEventLine, formatEvents, formatJob, formatJobs, formatStatus, formatTask, staffingHint, formatWait, formatReview } from '../src/format.js';
 
@@ -18,18 +20,33 @@ function findPortFile(dir) {
     if (d === dirname(d)) return null;
   }
 }
+// 当前目录属于哪个登记过的项目（往上找 .ateam/port 所在的目录）
+function projectNameOf(dir) {
+  const file = findPortFile(dir);
+  const root = file ? dirname(dirname(file)) : resolve(dir);
+  return readProjects().find((p) => p.path === root)?.name ?? basename(root);
+}
 function defaultBase() {
   const file = findPortFile(process.cwd());
   const port = file && Number(readFileSync(file, 'utf8').trim());
   return `http://127.0.0.1:${Number.isInteger(port) && port > 0 ? port : 7700}`;
 }
-const BASE = (process.env.ATEAM_URL || defaultBase()).replace(/\/+$/, '');
+let BASE = (process.env.ATEAM_URL || defaultBase()).replace(/\/+$/, '');
+// 本机登记的项目（~/.config/ateam/projects.json）的服务地址：--project <项目名> 和 watch --projects 用
+function projectBase(name) {
+  const p = projectByName(name);
+  if (!p) fail(`找不到项目 ${name}。本机登记的项目用 ateam projects 查看（每个项目运行过 ateam serve 才会登记）。`);
+  let port = null;
+  try { port = Number(readFileSync(join(p.path, '.ateam', 'port'), 'utf8').trim()); } catch {}
+  if (!Number.isInteger(port) || port <= 0) fail(`项目 ${p.name}（${p.path}）的服务没有运行过，找不到端口。请用户在该项目里启动 ateam serve。`);
+  return { name: p.name, base: `http://127.0.0.1:${port}` };
+}
 const RETRY_MS = Number(process.env.ATEAM_RETRY_SEC || 60) * 1000;
 const RETRY_INTERVAL_MS = 2000;
 const RETRYABLE = new Set(['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE']);
 const DEFAULT_HOLD_SEC = 90;
 
-const BOOLEAN_FLAGS = new Set(['yes', 'user', 'follow', 'no-changes', 'all', 'user-approved', 'after-task', 'top', 'off', 'todo', 'demo', 'slow', 'stuck', 'lan', 'local', 'json', 'check', 'installer', 'remove']);
+const BOOLEAN_FLAGS = new Set(['no-commit', 'keep', 'yes', 'user', 'follow', 'no-changes', 'all', 'user-approved', 'after-task', 'top', 'off', 'todo', 'demo', 'slow', 'stuck', 'lan', 'local', 'json', 'check', 'installer', 'remove']);
 const REPEATABLE_FLAGS = new Set(['accept']);
 // 本来就能写多个值（逗号分隔）的参数：写了几遍就合并，不悄悄只留最后一个
 const LIST_FLAGS = new Set(['paths', 'after', 'account']);
@@ -75,7 +92,7 @@ leader
   ateam cancel T3 ["<原因>"]
   ateam reclaim T3 ["<原因>"]
   ateam dismiss <编号>... | --role <角色> | --all [--after-task] [--user-approved]
-  ateam watch [--timeout 90] [--follow]
+  ateam watch [--timeout 90] [--follow] [--projects platform,ai-studio]（--projects：同时监听本机其他项目，每条事件前标项目名）
   ateam approve T3 ["<备注>"]
   ateam reject T3 "<修改意见>"
   ateam answer T3 "<答复>" [--user-approved]（worker 用 --user 问的，转达用户的决定时必须带上）
@@ -92,9 +109,12 @@ leader
   ateam job show J1
   ateam show T3
   ateam report --job J1 --file report.md
+  ateam leader-fix --job J1 "<改了什么>" [--task T3] [--commit <提交号> | --no-commit]（自己直接改了代码：登记到需求上，汇报自动列出，之后的测试卡一并测）
+  ateam review build T3 [--keep]（按设置里的「review 编译命令」在临时 worktree 里编译这张卡的提交，报退出码和日志位置）
   ateam projects [rename <新项目名>]   本机登记的项目名和目录（跨项目依赖 --after <项目名>:T99 用）
   ateam sync [init [--name <名字>] [--remote origin] | off]   多人协作：看板同步到 git 远程的 ateam/<名字> 分支，看到同事的进度
 
+任何命令加 --project <项目名> 就发给本机那个项目的服务（项目名见 ateam projects）。
 服务地址：ATEAM_URL 优先，否则用项目里 .ateam/port 记下的端口（serve 自动选的），都没有就是 http://127.0.0.1:7700。`;
 
 class CliError extends Error {}
@@ -171,7 +191,7 @@ class ServerError extends Error {
 // 这条命令带了 --as：是 worker 发的，服务不把它算成 leader 的活动（有的命令请求体里不带 as）
 let CURRENT_AS = '';
 
-async function request(method, path, body, holdSec) {
+async function request(method, path, body, holdSec, base = BASE) {
   const started = Date.now();
   let firstFailure = null;
   for (;;) {
@@ -180,7 +200,7 @@ async function request(method, path, body, holdSec) {
       body = { ...body, timeout: Math.max(1, remaining) };
     }
     try {
-      const res = await fetch(BASE + path, {
+      const res = await fetch(base + path, {
         method,
         // x-ateam-cli：让服务区分命令行和看板（leader 是否在线只看命令行的活动）
         headers: { ...(body ? { 'content-type': 'application/json' } : {}), 'x-ateam-cli': '1', ...(CURRENT_AS ? { 'x-ateam-as': CURRENT_AS } : {}) },
@@ -812,6 +832,31 @@ const commands = {
 
   async watch({ flags }) {
     const timeout = holdSeconds(flags);
+    // 一个 leader 管几个项目：--projects a,b 同时监听这些项目（加上当前项目），每条事件前标项目名
+    if (flags.projects) {
+      const self = { name: projectNameOf(process.cwd()), base: BASE };
+      const list = [self, ...splitList(flags.projects).map(projectBase).filter((p) => p.base !== BASE)];
+      const once = async (p) => (await request('POST', '/api/watch', {}, timeout, p.base))?.events ?? [];
+      if (!flags.follow) {
+        const all = await Promise.all(list.map((p) => once(p).then((ev) => ev.map((e) => ({ ...e, text: `[${p.name}] ${e.text}` }))).catch(() => [{ ts: Date.now(), type: 'unreachable', text: `[${p.name}] 服务不可达` }])));
+        return formatEvents(all.flat().sort((a, b) => a.ts - b.ts));
+      }
+      // 各项目各自长轮询；某个项目的服务停了不影响其他项目，恢复后接着收
+      await Promise.all(list.map(async (p) => {
+        let down = false;
+        for (;;) {
+          try {
+            for (const e of await once(p)) process.stdout.write(`[${p.name}] ${formatEventLine(e)}\n`);
+            if (down) { process.stdout.write(`[${p.name}] 服务已恢复\n`); down = false; }
+          } catch (err) {
+            if (!(err instanceof Unreachable)) throw err;
+            if (!down) process.stdout.write(`[${p.name}] 服务不可达，恢复后继续监听\n`);
+            down = true;
+            await sleep(30000);
+          }
+        }
+      }));
+    }
     if (!flags.follow) {
       const data = await request('POST', '/api/watch', {}, timeout);
       return formatEvents(data?.events ?? []);
@@ -960,10 +1005,10 @@ const commands = {
     const role = requireArg(flags.role, '角色', 'ateam spawn --role frontend');
     const out = await request('POST', '/api/spawn', { role, name: flags.name });
     const where = { dsh: 'DeepSeek Harness', workbuddy: 'WorkBuddy', claude: 'Claude Code' }[out.platform] ?? out.platform;
-    if (out.platform === 'claude') return `已新开终端窗口，在 Claude Code 中发出「${out.text}」。worker 加入后看板会显示它。${out.note ? `\n${out.note}` : ''}`;
+    if (out.platform === 'claude') return `已新开终端窗口，在 Claude Code 中发出「${out.text}」。它加入后你的监听会收到 spawn_joined（带编号）；3 分钟内没加入会收到 spawn_timeout，不用自己去查。${out.note ? `\n${out.note}` : ''}`;
     const notice = out.notice ? `${out.notice}\n` : '';
-    if (!out.sent) return `${notice}已在 ${where} 中填好「${out.text}」。${out.note ?? ''}`;
-    return `${notice}已在 ${where} 中新开会话${out.sessionId ? `（${out.sessionId}）` : ''}并发出「${out.text}」。worker 加入后看板会显示它。${out.inWorkspace ? '' : '\n注意：DeepSeek Harness 里没有这个项目的工作区，会话不会列在左侧的项目名下面。'}`;
+    if (!out.sent) return `${notice}已在 ${where} 中填好「${out.text}」。${out.note ?? ''}发出后它加入时你的监听会收到 spawn_joined；3 分钟内没加入会收到 spawn_timeout。`;
+    return `${notice}已在 ${where} 中新开会话${out.sessionId ? `（${out.sessionId}）` : ''}并发出「${out.text}」。它加入后你的监听会收到 spawn_joined（带编号）；3 分钟内没加入会收到 spawn_timeout，不用自己去查。${out.inWorkspace ? '' : '\n注意：DeepSeek Harness 里没有这个项目的工作区，会话不会列在左侧的项目名下面。'}`;
   },
 
   async message({ flags, positional }) {
@@ -1058,6 +1103,77 @@ const commands = {
     return `演播卡 ${task.id} 收尾完成（${what}），已回到待演播。请运行：ateam wait --as ${as}`;
   },
 
+  // review 编译：在临时 worktree 里检出这张卡的提交，按设置里的命令逐条编译，报退出码和日志位置，用完删掉 worktree
+  async 'review build'({ flags, positional }) {
+    const id = requireArg(positional[0], '任务编号', 'ateam review build T12');
+    const plan = await request('GET', `/api/review-build/plan?id=${encodeURIComponent(id)}`);
+    const log = join(tmpdir(), `ateam-review-${plan.taskId}.log`);
+    writeFileSync(log, `# ateam review build ${plan.taskId}\n`);
+    const append = (text) => { try { appendFileSync(log, text); } catch {} };
+    const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+    // worktree：单仓库放在 dir；多仓库每个仓库放在 dir/<仓库>，命令在 dir 下运行
+    const trees = plan.checkouts.map((c) => ({ ...c, repoDir: c.repo ? join(plan.root, c.repo) : plan.root, at: c.repo ? join(plan.dir, c.repo) : plan.dir }));
+    const cleanup = () => {
+      for (const t of trees) {
+        git(t.repoDir, ['worktree', 'remove', '--force', t.at]);
+        git(t.repoDir, ['worktree', 'prune']);
+      }
+    };
+    for (const t of trees) {
+      // 上次没清掉的同名 worktree 先删；目录存在但不是 worktree 的不动，报错让人看
+      if (existsSync(t.at)) {
+        const r = git(t.repoDir, ['worktree', 'remove', '--force', t.at]);
+        if (r.status !== 0 && existsSync(t.at)) { cleanup(); fail(`${t.at} 已存在且不是这个仓库的 worktree，没有动它。请确认后删掉，或在看板「设置 → review」里换一个「review 编译目录」。`); }
+      }
+      const r = git(t.repoDir, ['worktree', 'add', '--detach', t.at, t.sha]);
+      append(`$ git worktree add --detach ${t.at} ${t.sha}\n${r.stdout ?? ''}${r.stderr ?? ''}\n`);
+      if (r.status !== 0) { cleanup(); fail(`建 worktree 失败（${t.repo ? `${t.repo}@` : ''}${t.sha}）：${(r.stderr || r.stdout || '').trim().split('\n').pop()}`); }
+    }
+    const env = { ...process.env, ATEAM_TASK_ID: plan.taskId, ATEAM_CHANGED_FILES: plan.files.join('\n'), ATEAM_REVIEW_DIR: plan.dir };
+    const results = [];
+    let failed = null;
+    for (const { command } of plan.commands) {
+      const started = Date.now();
+      append(`\n$ ${command}\n`);
+      const r = spawnSync(command, { cwd: plan.dir, env, shell: process.env.SHELL || true, encoding: 'utf8', timeout: plan.timeoutMin * 60000, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+      append(out);
+      const sec = Math.round((Date.now() - started) / 1000);
+      const timedOut = r.error?.code === 'ETIMEDOUT' || (r.status === null && r.signal);
+      const why = r.status === 0 ? '' : timedOut ? `超过 ${plan.timeoutMin} 分钟未结束` : r.error ? r.error.message : `退出码 ${r.status}`;
+      results.push({ command, code: r.status ?? -1, sec, ...(why ? { why } : {}) });
+      append(`\n# ${why || '通过'}（${sec} 秒）\n`);
+      if (r.status !== 0) { failed = { command, why, tail: out.trimEnd().split(/\r?\n/).slice(-40).join('\n') }; break; }
+    }
+    if (!flags.keep) cleanup();
+    await request('POST', '/api/review-build/record', { id: plan.taskId, ok: !failed, results, log }).catch(() => {});
+    const lines = [
+      `# review 编译 ${plan.taskId}：${failed ? '未通过' : '通过'}`,
+      '',
+      `检出：${plan.checkouts.map((c) => `${c.repo ? `${c.repo}@` : ''}${c.sha}`).join('、')} → ${plan.dir}${flags.keep ? '（已保留，用完 git worktree remove）' : '（已删除）'}`,
+      ...results.map((r) => `- ${r.code === 0 ? '通过' : '未通过'}：\`${r.command}\`（${r.why || '退出码 0'}，${r.sec} 秒）`),
+      ...(plan.skipped.length ? [`- 跳过（这张卡没改到对应路径）：${plan.skipped.map((l) => `\`${l.command}\``).join('、')}`] : []),
+      ...(!plan.commands.length ? ['没有要运行的命令：这张卡改的文件不在任何一条命令的路径范围里。'] : []),
+      `完整日志：${log}`,
+    ];
+    if (failed) lines.push('', `输出（最后 40 行）：`, '```', failed.tail || '（没有输出）', '```', '', `编译不过就打回：ateam reject ${plan.taskId} "<把报错和要改的地方写清楚>"。确认是环境问题（不是这张卡的代码）再按情况处理。`);
+    return lines.join('\n');
+  },
+
+  // leader 自己直接改了代码：登记到需求上（汇报自动列出，之后的测试卡一并测）
+  async 'leader-fix'({ flags, positional }) {
+    const jobId = requireArg(flags.job, '需求编号 --job', 'ateam leader-fix --job J5 "修正登录页的跳转地址" [--task T12] [--commit a1b2c3d]');
+    const text = requireArg(positional[0], '修改说明', `ateam leader-fix --job ${jobId} "修正登录页的跳转地址"`);
+    let commit = flags.commit ?? '';
+    // 不写 --commit：取当前仓库最新的提交（leader 一般刚提交完就登记）
+    if (!commit && !flags['no-commit']) {
+      const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
+      if (r.status === 0) commit = r.stdout.trim();
+    }
+    const { job, fix } = await request('POST', '/api/leader-fix', { jobId, text, commit, taskId: flags.task ?? '' });
+    return `已登记到需求 ${job.id}（共 ${job.leaderFixes.length} 条 leader 直接修改${fix.commit ? `，提交 ${fix.commit}` : ''}）。写汇报时会自动附上「leader 直接修改」一节；这个需求之后派出的测试卡会看到这些改动并一并测试。`;
+  },
+
   async report({ flags }) {
     const jobId = requireArg(flags.job, '需求编号 --job', 'ateam report --job J1 --file report.md');
     const file = requireArg(flags.file, '汇报文件 --file', 'ateam report --job J1 --file report.md');
@@ -1069,6 +1185,8 @@ const commands = {
 async function main() {
   const { flags, positional } = parseArgs(process.argv.slice(2));
   if (typeof flags.as === 'string') CURRENT_AS = flags.as;
+  // --project <项目名>：这条命令发给本机另一个项目的服务（leader 管几个项目时不用切目录）
+  if (typeof flags.project === 'string' && !process.env.ATEAM_URL) BASE = projectBase(flags.project).base;
   let name = positional.shift();
   if (name === 'help' || flags.help) {
     console.log(USAGE);
@@ -1076,7 +1194,7 @@ async function main() {
   }
   // 只输入 ateam（可带 --port 等参数）就是启动服务
   if (!name) name = 'serve';
-  if (name === 'job' || name === 'task' || name === 'demo') name = `${name} ${positional.shift() ?? ''}`;
+  if (name === 'job' || name === 'task' || name === 'demo' || name === 'review') name = `${name} ${positional.shift() ?? ''}`;
   const command = commands[name];
   if (!command) fail(`未知命令：${name.trim()}。\n\n${USAGE}`);
   const out = await command({ flags, positional });

@@ -189,7 +189,12 @@ export async function boardCommit(onlyArchive = false) {
 export async function tidyCommit() {
   if (!syncRel()) return null;
   return serial(() => tidyAteamFiles({ top: syncTop(), rel: syncRel() }))
-    .then((out) => { if (out.sha) console.log(`${out.sha} 整理 .ateam：${out.removed.length ? `不再跟踪 ${out.removed.join('、')}` : '更新 .gitignore'}`); return out; })
+    .then((out) => {
+      if (out.sha) console.log(`${out.sha} 整理 .ateam：${out.removed.length ? `不再跟踪 ${out.removed.join('、')}` : '更新 .gitignore'}`);
+      // 仓库停在没做完的 rebase / merge 等操作里：ateam 不在这时自动提交，写一行日志说明（不然看起来像没生效）
+      if (out.skip === 'busy') console.log('仓库有未完成的 rebase / merge / cherry-pick / revert，暂不自动提交 .ateam 的整理改动；处理完后重启服务即可。');
+      return out;
+    })
     .catch((err) => { console.log(`整理 .ateam 的提交失败：${err.stderr?.trim() || err.message}`); return null; });
 }
 export function boardCommitSoon() {

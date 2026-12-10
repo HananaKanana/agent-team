@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { AteamError } from '../errors.js';
 import { version as ateamVersion } from '../install.js';
-import { checkSyncConfig, claimName, codeStatus, commitBoardFiles, commitsLanded, defaultName, explainGitError, fastForward, fetchPeers, hasSyncConfig, PEER_STALE_MS, pickRemote, pushCode, pushSelf, readPeers, readSyncConfig, saveSyncConfig, SYNC_FORMAT, SYNC_MARK, thisHost, trackedBoardFiles, writeSelf } from '../sync.js';
+import { checkSyncConfig, claimName, codeStatus, commitBoardFiles, tidyAteamFiles, commitsLanded, defaultName, explainGitError, fastForward, fetchPeers, hasSyncConfig, PEER_STALE_MS, pickRemote, pushCode, pushSelf, readPeers, readSyncConfig, saveSyncConfig, SYNC_FORMAT, SYNC_MARK, thisHost, trackedBoardFiles, writeSelf } from '../sync.js';
 import { dataDir, layout, root, store, syncProject } from './context.js';
 import { serial } from './http.js';
 import { leaderOnline, pushSoon, wakeSoon } from './live.js';
@@ -184,6 +184,13 @@ export async function boardCommit(onlyArchive = false) {
   return serial(() => commitBoardFiles({ top: syncTop(), rel: syncRel(), describe: boardMessage, onlyArchive }))
     .then((out) => { if (out.sha) console.log(`${out.sha} ${boardMessage(out.ids)}`); return out; })
     .catch((err) => { console.log(`看板文件提交失败：${err.stderr?.trim() || err.message}`); return null; });
+}
+// 启动时整理一次 .ateam 的跟踪状态（见 tidyAteamFiles），开不开多人协作都做
+export async function tidyCommit() {
+  if (!syncRel()) return null;
+  return serial(() => tidyAteamFiles({ top: syncTop(), rel: syncRel() }))
+    .then((out) => { if (out.sha) console.log(`${out.sha} 整理 .ateam：${out.removed.length ? `不再跟踪 ${out.removed.join('、')}` : '更新 .gitignore'}`); return out; })
+    .catch((err) => { console.log(`整理 .ateam 的提交失败：${err.stderr?.trim() || err.message}`); return null; });
 }
 export function boardCommitSoon() {
   const now = doneNow();

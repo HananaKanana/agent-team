@@ -321,6 +321,37 @@ export async function commitBoardFiles({ top, rel, describe, onlyArchive = false
   return { sha, ids };
 }
 
+// 整理 .ateam 的跟踪状态：.ateam/.gitignore 的改动（新版本补的忽略项）提交上去，已被忽略却还在跟踪的文件（老版本提交过的 port 等）
+// 移出跟踪（本地文件保留）。开不开多人协作都做：开了以后看板不随代码提交，这两样就一直挂在改动里。
+// 和 commitBoardFiles 一样用临时暂存区从 HEAD 生成提交，不碰 worker 暂存了一半的改动。返回 { sha, removed } / { nothing } / { skip }
+export async function tidyAteamFiles({ top, rel }) {
+  try { await git(top, ['check-ignore', '-q', `${rel}/`]); return { skip: 'ignored' }; } catch {}
+  const gitDir = (await git(top, ['rev-parse', '--absolute-git-dir'])).trim();
+  if (['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'].some((f) => existsSync(join(gitDir, f)))) return { skip: 'busy' };
+  let head;
+  try { head = (await git(top, ['rev-parse', '--verify', '-q', 'HEAD^{commit}'])).trim(); } catch { return { skip: 'no-head' }; }
+  const ignore = `${rel}/.gitignore`;
+  const removed = (await git(top, ['ls-files', '-ci', '--exclude-standard', '--', rel])).split('\n').map((l) => l.trim()).filter(Boolean);
+  const index = join(tmpdir(), `ateam-tidy-${process.pid}-${Date.now()}.index`);
+  const env = { GIT_INDEX_FILE: index };
+  let sha;
+  try {
+    await git(top, ['read-tree', head], { env });
+    if (removed.length) await git(top, ['rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...removed], { env });
+    if (existsSync(join(top, ignore))) await git(top, ['add', '--', ignore], { env });
+    const tree = (await git(top, ['write-tree'], { env })).trim();
+    if (tree === (await git(top, ['rev-parse', `${head}^{tree}`])).trim()) return { nothing: true };
+    const msg = removed.length ? `chore(ateam): 不再跟踪端口等运行时文件（${removed.map((f) => f.slice(rel.length + 1)).join('、')}）` : 'chore(ateam): 更新 .ateam/.gitignore';
+    const commit = (await git(top, ['commit-tree', tree, '-p', head, '-m', msg])).trim();
+    await git(top, ['update-ref', '-m', msg, 'HEAD', commit, head]);
+    sha = commit.slice(0, 7);
+  } finally {
+    rmSync(index, { force: true });
+  }
+  await git(top, ['reset', '-q', 'HEAD', '--', ignore, ...removed]);
+  return { sha, removed };
+}
+
 export const thisHost = () => hostname();
 
 // 用哪个远程：仓库里有 want 就用它；want 是默认的 origin 而仓库没有 origin、只有一个远程时，用那一个；其余情况原样返回（开启时报找不到远程）

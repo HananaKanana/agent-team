@@ -16,7 +16,7 @@ import { checkRotate, egoSource, publishEgo, recheck, refreshEgoProfiles, rotate
 import { checkUpdate, stopServer, UPDATE_EVERY } from './server/update.js';
 import { checkPush } from './server/push.js';
 import { loadUsageHistory, snapshotTokens, usageReport } from './server/usage.js';
-import { boardCommit, boardCommitSoon, loadSyncConfig, syncAuto, syncCfg, syncTick } from './server/sync.js';
+import { boardCommit, boardCommitSoon, loadSyncConfig, syncAuto, syncCfg, syncTick, tidyCommit } from './server/sync.js';
 import { killPrompter } from './server/routes-demo.js';
 import { loginFlags } from './ego-share.js';
 
@@ -127,6 +127,7 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   setTimeout(() => { (syncCfg.enabled ? syncTick() : syncAuto()).catch(() => {}); }, 5000).unref();
   // 没开多人协作：记下已结束的需求，之后新验收、作废的才提交；启动 8 秒后补交 archive/ 里没提交的（等自动开启协作先判断完）
   boardCommitSoon();
-  setTimeout(() => { boardCommit(true).catch(() => {}); }, 8000).unref();
+  // 先整理 .ateam 的跟踪状态（新补的忽略项、老版本提交过的 port 等），再补交看板
+  setTimeout(() => { tidyCommit().catch(() => {}).finally(() => boardCommit(true).catch(() => {})); }, 8000).unref();
   return server;
 }

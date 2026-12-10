@@ -1,4 +1,4 @@
-// 多项目：页头的项目切换按钮和「全部项目」总览。本机每个项目各有一个服务和看板，这里把它们放到一处看：
+// 多项目：页头的项目切换按钮和「运行中的项目」总览（没运行的不列）。本机每个项目各有一个服务和看板，这里把它们放到一处看：
 // 每个项目的待处理事项、在线 worker、进行中的需求和进度；点项目或事项在当前标签页切过去。
 // 别的项目有新的待处理事项、又没有人开着它的看板时，由这里替它发浏览器通知
 
@@ -53,16 +53,11 @@ function projectCard(p) {
   const s = p.summary;
   const att = s?.attention ?? 0;
   const head = el('div', { class: 'pc-head' },
-    el('span', { class: `pc-state${p.running ? ' on' : ''}`, title: p.running ? '运行中' : '未运行' }),
+    el('span', { class: 'pc-state on', title: '运行中' }),
     el('b', { class: 'pc-name' }, p.name),
     p.self ? el('span', { class: 'pc-tag' }, '当前') : null,
-    el('span', { class: 'pc-meta' }, p.running
-      ? `${s.workers} 个 worker${s.working ? ` · ${s.working} 张进行中` : ''}`
-      : '未运行'),
+    el('span', { class: 'pc-meta' }, `${s.workers} 个 worker${s.working ? ` · ${s.working} 张进行中` : ''}`),
     att ? el('span', { class: 'pc-att', title: `${att} 项待处理` }, String(att)) : null);
-  if (!p.running) {
-    return el('div', { class: 'pc off', title: `${p.path}\n服务未运行，可在菜单栏中启动` }, head, el('div', { class: 'pc-path' }, p.path));
-  }
   const jobs = (s.jobs ?? []).slice(0, 4).map((j) => el('button', {
     class: 'pc-job', type: 'button', title: `${j.id} ${j.title}`,
     onclick: (e) => { e.stopPropagation(); go(p, j.id); },
@@ -93,10 +88,11 @@ export function renderProjects() {
   box.style.left = `${Math.max(12, r.left)}px`;
   box.style.setProperty('--arrow-x', `${Math.max(16, r.width / 2 - 5)}px`);
   box.classList.toggle('again', !box.hidden);
-  const running = projects.filter((p) => p.running).length;
+  // 只列运行中的项目：没运行的切不过去、也没有待处理，列出来只占地方
+  const running = projects.filter((p) => p.running);
   fill(box, el('div', { class: 'modal proj-modal', onclick: (e) => e.stopPropagation() },
-    modalHead(`全部项目（${running}/${projects.length} 运行中）`, closeProjects),
-    el('div', { class: 'modal-body proj-list' }, projects.length ? projects.map(projectCard) : el('p', { class: 'hint' }, '正在读取……'))));
+    modalHead(running.length ? `运行中的项目（${running.length}）` : '运行中的项目', closeProjects),
+    el('div', { class: 'modal-body proj-list' }, running.length ? running.map(projectCard) : el('p', { class: 'hint' }, '正在读取……'))));
   box.hidden = false;
 }
 export function toggleProjects() {

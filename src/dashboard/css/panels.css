@@ -352,17 +352,13 @@ select.setting-num { width: auto; text-align: left; }
 .pc:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
 .pc:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .pc.self { border-color: color-mix(in srgb, var(--brand) 40%, transparent); background: color-mix(in srgb, var(--brand) 5%, var(--raised)); }
-.pc.off { cursor: default; background: transparent; border-style: dashed; }
-.pc.off:hover { border-color: var(--line-soft); }
 .pc-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pc-state { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .pc-state.on { background: var(--approved); box-shadow: none; }
 .pc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
-.pc.off .pc-name { color: var(--muted); font-weight: 600; }
 .pc-tag { flex: none; padding: 0 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-ink); font-size: 11px; font-weight: 600; line-height: 18px; }
 .pc-meta { margin-left: auto; flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pc-att { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--rework); color: var(--on-color); font-size: 11.5px; font-weight: 700; }
-.pc-path { padding-left: 16px; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-items, .pc-jobs { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; }
 .pc-items + .pc-jobs { padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .pc-item, .pc-job { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }

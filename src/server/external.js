@@ -63,15 +63,16 @@ export function normalizeDeps(list) {
   });
 }
 
-// 刷新所有未开始的卡用到的跨项目依赖，交给 store；刚满足的推事件给 leader
+// 刷新所有没结束的卡用到的跨项目依赖，交给 store；刚满足的推事件给 leader
 let checking = false;
 export async function checkExternal() {
   if (checking) return;
   checking = true;
   try {
     const deps = new Set();
+    // 没结束的卡都算（已派出的卡详情里也要显示对方的状态）；放行和事件只看待领取、已挂起的，见 store 的 setExternalDeps
     for (const t of store.state.tasks) {
-      if (!['pending', 'held'].includes(t.status)) continue;
+      if (['approved', 'cancelled'].includes(t.status)) continue;
       for (const d of t.dependsOn) if (parseExt(d)) deps.add(d);
     }
     const out = new Map();

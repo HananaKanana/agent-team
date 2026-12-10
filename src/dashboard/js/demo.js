@@ -328,29 +328,44 @@ function loadScript(t) {
   if (hit.key !== key && !hit.loading) refetchOps(t, hit);
   return hit.steps ? hit : null; // 重读期间返回旧数据
 }
-// 右栏：脚本步骤大纲。走过的灰、慢档的红、当前步高亮并展开讲解
-export function stepOutline(t) {
-  const sc = loadScript(t);
+// 右栏：脚本步骤大纲，按卡分组、可收起。展开的卡列出步骤：走过的灰、慢档的红、当前步高亮。
+// 讲解默认收起（步骤多时太长），运行到的那步自动展开，其余点步骤展开
+const openSay = new Set(); // 「卡号:步号」
+export function stepOutline(tasks, focus, isOpen, toggle) {
+  const groups = tasks.map((t) => {
+    const sc = loadScript(t);
+    const open = isOpen(t);
+    const recCount = sc ? sc.steps.filter((st) => sc.recorded?.has(st.n)).length : 0;
+    const head = el('button', { class: `og-head${open ? ' open' : ''}${t.id === focus.id ? ' cur' : ''}`, 'aria-expanded': String(open), onclick: (e) => { e.stopPropagation(); toggle(t); } },
+      icon('chev-down', 'chev'), el('span', { class: 'key' }, t.id), el('span', { class: 'ttl', title: t.title }, t.title),
+      el('span', { class: 'hint', title: '已录：操作记录中有有效的动作块，演播时可直接回放' }, sc ? (recCount < sc.steps.length ? `${sc.steps.length} 步 · 已录 ${recCount}` : `${sc.steps.length} 步`) : ''));
+    return el('section', { class: `og${open ? ' open' : ''}` }, head, open ? stepList(t, sc) : null);
+  });
+  return el('aside', { class: 'outline' }, el('div', { class: 'og-list' }, groups));
+}
+function stepList(t, sc) {
+  if (!sc) return el('div', { class: 'empty' }, '读取中…');
+  if (sc.error && !sc.steps.length) return el('div', { class: 'empty' }, sc.error);
+  if (!sc.steps.length) return el('div', { class: 'empty' }, '脚本中未找到「## 演示步骤」');
   const s = t.status === 'demoing' ? t.demoStep : null;
   const run = t.runs?.[t.runs.length - 1];
   const slow = new Set(run?.slowSteps || []);
   const cur = s?.n ?? 0;
   const only = t.status === 'demoing' ? runSteps(t) : null;
-  const recCount = sc ? sc.steps.filter((st) => sc.recorded?.has(st.n)).length : 0;
-  const head = el('h4', null, el('span', { class: 'key' }, t.id), el('span', { class: 'ttl', title: t.title }, t.title), el('span', { class: 'hint', title: '已录：操作记录中有有效的动作块，演播时可直接回放' }, sc ? `共 ${sc.steps.length} 步 · 已录 ${recCount}` : ''),
-    sc && recCount < sc.steps.length ? el('span', { class: 'hint legend', title: '编号带红色虚线圈的步骤尚未录制动作块' }, el('i'), '未录') : null);
-  if (!sc) return el('aside', { class: 'outline' }, head, el('div', { class: 'empty' }, '读取中…'));
-  if (sc.error && !sc.steps.length) return el('aside', { class: 'outline' }, head, el('div', { class: 'empty' }, sc.error));
-  if (!sc.steps.length) return el('aside', { class: 'outline' }, head, el('div', { class: 'empty' }, '脚本中未找到「## 演示步骤」'));
-  return el('aside', { class: 'outline' }, head, el('ol', null, sc.steps.map((st) => {
+  return el('ol', null, sc.steps.map((st) => {
     const rec = sc.recorded?.has(st.n);
     const skip = only && !only.includes(st.n);
-    const cls = [skip ? 'skip' : '', !skip && st.n < cur ? 'done' : '', st.n === cur ? 'now' : '', slow.has(st.n) && (cur ? st.n <= cur : true) ? 'slow' : '', rec ? '' : 'unrec'].filter(Boolean).join(' ');
-    return el('li', { class: cls, 'data-n': st.n, title: rec ? '已录动作块，演播时直接回放' : '尚未录制动作块，演播至此步时速度较慢' },
+    const k = `${t.id}:${st.n}`;
+    const say = st.narration && (st.n === cur || openSay.has(k));
+    const cls = [skip ? 'skip' : '', !skip && st.n < cur ? 'done' : '', st.n === cur ? 'now' : '', slow.has(st.n) && (cur ? st.n <= cur : true) ? 'slow' : '', rec ? '' : 'unrec', st.narration ? 'has-say' : ''].filter(Boolean).join(' ');
+    return el('li', {
+      class: cls, 'data-n': st.n, title: rec ? '已录动作块，演播时直接回放' : '尚未录制动作块，演播至此步时速度较慢',
+      onclick: st.narration && st.n !== cur ? (e) => { e.stopPropagation(); openSay.has(k) ? openSay.delete(k) : openSay.add(k); renderMain(); } : null,
+    },
       el('span', { class: 'no' }, st.n < cur && !slow.has(st.n) && !skip ? '✓' : st.n),
       el('div', null, el('div', { class: 'what' }, st.text, skip ? el('span', { class: 'skip-tag' }, '本场跳过') : null),
-        st.narration && (st.n === cur || !cur) ? el('div', { class: 'say' }, st.narration) : null));
-  })));
+        say ? el('div', { class: 'say' }, st.narration) : null));
+  }));
 }
 // 读脚本：操作记录 + 步骤列表。prev 是旧数据，读的时候先留着，读完再换
 function refetchOps(t, prev) {

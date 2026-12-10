@@ -42,6 +42,7 @@ export function acceptButtons(job) {
 }
 export const ACCEPT_HINT = '测试无误后点击「验收通过」；如有问题，请在对话中向 leader 说明，leader 将在该需求下新增修复任务。';
 const demoPick = new Map(); // 演播需求 → 最近选中的卡
+const demoOpen = new Map(); // 演播需求 → Map(卡号 → 右栏是否展开)，用户点过的才记
 export function renderMain() {
   resetRelated();
   requestAnimationFrame(clipCardTags); // 画完再量标签有没有溢出
@@ -94,19 +95,27 @@ export function renderMain() {
     if (tasks.some((t) => t.id === view.task)) demoPick.set(job.id, view.task);
     const focus = tasks.find((t) => ['queued', 'demoing', 'wrapping'].includes(t.status))
       || tasks.find((t) => t.id === demoPick.get(job.id)) || tasks[0];
-    const outlineScroll = main.querySelector('.outline ol')?.scrollTop;
+    const outlineScroll = main.querySelector('.outline .og-list')?.scrollTop;
+    // 右栏按卡收起：默认只展开选中的那张；用户点过的按点的来
+    const opened = demoOpen.get(job.id);
+    const isOpen = (t) => (opened?.has(t.id) ? opened.get(t.id) : t.id === focus.id);
+    const toggle = (t) => { const m = demoOpen.get(job.id) ?? new Map(); m.set(t.id, !isOpen(t)); demoOpen.set(job.id, m); renderMain(); };
     fill(main, head, tasks.length
       ? el('div', { class: 'demo-layout' },
         el('div', { class: 'demo-left' }, el('div', { class: 'demo-list' }, tasks.map((t) => demoRow(t, tasks.length > 1 && t.id === focus.id))), stagePanels(focus)),
-        stepOutline(focus))
+        stepOutline(tasks, focus, isOpen, toggle))
       : emptyState('split', '暂无演播卡', '向 leader 说明演播内容，leader 将确认演播步骤、编写脚本并创建演播卡。'),
     cancelledSection(cancelled));
     // 重画后保持大纲的滚动位置；当前步换了就把它滚到可见处
-    const ol = main.querySelector('.outline ol');
+    const ol = main.querySelector('.outline .og-list');
     if (ol) {
       if (outlineScroll != null) ol.scrollTop = outlineScroll;
       const now = ol.querySelector('li.now');
-      if (now && now.dataset.n !== lastOutlineStep) { ol.scrollTop = now.offsetTop - ol.clientHeight / 2 + now.offsetHeight / 2; lastOutlineStep = now.dataset.n; }
+      if (now && now.dataset.n !== lastOutlineStep) {
+        const r = now.getBoundingClientRect(), box = ol.getBoundingClientRect();
+        ol.scrollTop += r.top - box.top - ol.clientHeight / 2 + r.height / 2;
+        lastOutlineStep = now.dataset.n;
+      }
     }
     return;
   }

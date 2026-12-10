@@ -127,6 +127,8 @@ export function spawnRoles() {
   const platform = store.config().spawnPlatform;
   return {
     platform: PLATFORM_LABEL[platform],
+    // 菜单栏「改用其他平台启动」用：除默认外的平台
+    others: Object.entries(PLATFORM_LABEL).filter(([key]) => key !== platform).map(([key, label]) => ({ key, label })),
     // 缺人的排前面；不在默认平台启动的角色带上平台名
     roles: [...roles].map(([k, r]) => ({ ...r, platform: PLATFORM_LABEL[platformFor(k)], needed: needs.has(k), online: online.filter((a) => a.role.trim().toLowerCase() === k).length })).sort((a, b) => b.needed - a.needed),
   };

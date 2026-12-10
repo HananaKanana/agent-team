@@ -546,6 +546,20 @@ namespace Ateam
                             Add(si.DropDownItems, text, () => SpawnWorker(p, role), idle);
                         }
                         sub.Add(si);
+                        // 这一次改用别的平台（与看板「启动」右侧箭头相同，不改设置）
+                        foreach (var o in spawn.List("others"))
+                        {
+                            var key = o.Str("key");
+                            if (key == null) continue;
+                            var oi = new ToolStripMenuItem("改用 " + (o.Str("label") ?? key) + " 启动");
+                            foreach (var r in roles)
+                            {
+                                var role = r.Str("role") ?? "";
+                                var text = role + (r.Str("label") != null ? " · " + r.Str("label") : "");
+                                Add(oi.DropDownItems, text, () => SpawnWorker(p, role, key), idle);
+                            }
+                            sub.Add(oi);
+                        }
                     }
                     sub.Add(new ToolStripSeparator());
                     Label(sub, st.Summary.Strings("lan").Count == 0 ? "局域网访问：未开启" : "局域网访问：已开启（只读）");
@@ -685,13 +699,15 @@ namespace Ateam
             }
         }
 
-        private void SpawnWorker(string p, string role)
+        private void SpawnWorker(string p, string role, string platform = null)
         {
             var port = Port(p);
             if (port == null) return;
+            var body = new Dictionary<string, object> { ["role"] = role, ["by"] = "user" };
+            if (platform != null) body["platform"] = platform;
             Task.Run(() =>
             {
-                var output = Http.Call("http://127.0.0.1:" + port + "/api/spawn", true, new Dictionary<string, object> { ["role"] = role, ["by"] = "user" }, 30000);
+                var output = Http.Call("http://127.0.0.1:" + port + "/api/spawn", true, body, 30000);
                 OnUi(() =>
                 {
                     if (output == null) { Alert("启动 worker 失败", "无法连接该项目的 ateam 服务。"); return; }

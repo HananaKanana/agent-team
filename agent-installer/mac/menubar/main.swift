@@ -374,6 +374,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
                     let si = NSMenuItem(title: "启动 worker（\(st.spawn["platform"] as? String ?? "")）", action: nil, keyEquivalent: "")
                     si.submenu = spawnMenu
                     sub.addItem(si)
+                    // 这一次改用别的平台（与看板「启动」右侧箭头相同，不改设置）
+                    for o in st.spawn["others"] as? [[String: Any]] ?? [] {
+                        guard let key = o["key"] as? String, let label = o["label"] as? String else { continue }
+                        let m = NSMenu()
+                        m.autoenablesItems = false
+                        for r in roles {
+                            let role = r["role"] as? String ?? ""
+                            var text = role
+                            if let l = r["label"] as? String { text += " · \(l)" }
+                            _ = add(text, #selector(spawnWorker(_:)), ["path": p, "role": role, "platform": key], to: m, enabled: idle)
+                        }
+                        let oi = NSMenuItem(title: "改用 \(label) 启动", action: nil, keyEquivalent: "")
+                        oi.submenu = m
+                        sub.addItem(oi)
+                    }
                 }
                 // 局域网访问状态
                 if fresh {
@@ -539,7 +554,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
     @objc func spawnWorker(_ sender: NSMenuItem) {
         guard let info = sender.representedObject as? [String: String], let p = info["path"], let role = info["role"], let port = port(p) else { return }
         DispatchQueue.global().async {
-            let out = httpJSON("http://127.0.0.1:\(port)/api/spawn", post: true, body: ["role": role, "by": "user"], timeout: 30)
+            var body: [String: Any] = ["role": role, "by": "user"]
+            if let plat = info["platform"] { body["platform"] = plat }
+            let out = httpJSON("http://127.0.0.1:\(port)/api/spawn", post: true, body: body, timeout: 30)
             DispatchQueue.main.async {
                 guard let out = out else { self.alert("启动 worker 失败", "无法连接该项目的 ateam 服务。"); return }
                 if (out["ok"] as? Bool) != true { self.alert("启动 worker 失败", out["message"] as? String ?? "未知错误"); return }

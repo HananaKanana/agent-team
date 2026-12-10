@@ -37,11 +37,15 @@ async function load() {
   notifyOthers();
 }
 
-// 页头按钮：当前项目名；只有一个项目时也显示（点开能看到没在运行的项目）。别的项目有待处理事项时带红色计数
+// 页头按钮：当前项目名。只有本项目在运行时不显示（没有可切换的项目）；别的项目有待处理事项时带红色计数
 export function renderProjectButton() {
   if (!btn) return;
   const name = data?.project || String(data?.root ?? '').split(/[\\/]/).filter(Boolean).pop() || '';
-  if (!name) { btn.hidden = true; return; }
+  if (!name || !others().length) {
+    btn.hidden = true;
+    if (projectsOpen) { projectsOpen = false; renderProjects(); }
+    return;
+  }
   btn.hidden = false;
   const n = otherCount();
   fill(btn, el('span', { class: 'proj-name' }, name), n ? el('span', { class: 'proj-dot', title: `其他项目有 ${n} 项待处理` }, String(n)) : null, icon('chev-down', 'proj-chev'));

@@ -298,7 +298,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
         if projects.isEmpty {
             _ = add("还没有项目：点「添加项目…」，或在项目目录运行 ateam", nil, enabled: false)
         }
-        for p in projects {
+        // 运行中的排在前面，各自保持原来的顺序（最近用过的在前）
+        let ordered = projects.filter { statuses[$0]?.running == true } + projects.filter { statuses[$0]?.running != true }
+        for p in ordered {
             let st = statuses[p] ?? Status()
             let name = URL(fileURLWithPath: p).lastPathComponent
             var detail = "未运行"

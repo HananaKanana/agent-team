@@ -495,7 +495,9 @@ namespace Ateam
             }
 
             if (projects.Count == 0) Label(items, "还没有项目：点「添加项目…」，或在项目目录运行 ateam");
-            foreach (var p in projects)
+            // 运行中的排在前面，各自保持原来的顺序（最近用过的在前）
+            var ordered = projects.Where(x => statuses.TryGetValue(x, out var s0) && s0.Running).Concat(projects.Where(x => !(statuses.TryGetValue(x, out var s1) && s1.Running))).ToList();
+            foreach (var p in ordered)
             {
                 statuses.TryGetValue(p, out var st);
                 st = st ?? new Status();

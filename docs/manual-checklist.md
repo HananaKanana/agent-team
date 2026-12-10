@@ -232,12 +232,13 @@
 22. [ ] 提交检查：设置页「提交检查命令」多行文本框，失焦保存；填 `exit 1` 后开发 worker `ateam submit` 被拒，输出有命令、退出码和输出末尾，时间线多一条「提交检查未通过」，代码没有提交；改成 `echo $ATEAM_CHANGED_FILES` 这类能通过的命令后提交成功，时间线有「提交检查通过：…（n 秒）」；测试、产品、架构卡和 `--no-changes` 提交不跑检查；超时设成 1 分钟、命令 `sleep 90` 时报超时；开发卡领卡输出里有「## 提交检查」列出命令
 23. [ ] 设计文档内容直接贴出：架构卡的设计文档按模板写好（第 5 节表格里有 `src/…` 和 `web/…` 两类文件、第 10 节分别写了后端卡和前端卡）后，同一需求里路径为 `src/` 的开发卡领卡输出「## 设计文档」下有「你负责的文件」只列 `src/…` 的行（带表头）、「拆卡建议里的这张卡」只有后端那条、「接口」「数据结构」整节；路径为 `web/` 的卡只看到 `web/…` 的行；文件清单里没有对应行时提示按卡的路径和描述做；设计文档不按模板写（没有编号小标题）时只给路径；打回重做时只给路径不重复贴
 24. [ ] 项目架构总览：项目里有 `docs/architecture.md` 时，开发卡和架构卡领卡输出有「## 项目架构」贴出全文（超过 6000 字只贴开头并提示看原文），打回时只有一句「按项目架构总览放」；没有这份文件时没有这一节；测试、产品卡没有；架构卡路径里带 `docs/architecture.md` 时做法第 7 条要求更新它（没有就写第一版），不带时要求把要更新的内容写进设计文档第 11 节
-25. [ ] profile 账号表：设置选 ego-browser 后「测试用 profile」是一张表（Profile / 账号名 / 状态），列出除默认 profile 外的全部 profile，说明里写明「仅保存账号名，不保存口令」；给 Profile 2 填 ceshi、Profile 3 填 admin 后回车保存，这两行显示「空闲」，其余（含 ateam 开头的）显示「不参与分配」；`~/.config/ateam/ego-profiles.json` 里只有账号名；另一个项目的看板打开设置，看到的是同一份登记；填非法字符（空格）提示只填账号名
+25. [ ] profile 账号表：设置选 ego-browser 后「测试账号」分组（不带「本机通用」标记）里「测试用 profile」是一张表（Profile / 账号名 / 状态），列出除默认 profile 外的全部 profile，说明里写明「仅保存账号名，不保存口令」；给 Profile 2 填 ceshi、Profile 3 填 admin 后回车保存，这两行显示「空闲」，其余（含 ateam 开头的）显示「不参与分配」；`~/.config/ateam/ego-profiles.json` 里只有账号名；另一个没共用的项目打开设置，表里这两行是空的、显示「不参与分配」；填非法字符（空格）提示只填账号名
 26. [ ] 按账号分配：`ateam task add ... --role test --account ceshi,admin` 的卡派出时，输出「## 浏览器」里有两个 TaskSpace（账号 ceshi、账号 admin 各一个，profileId 对应登记的 profile），并要求开工前核对头像；卡详情「测试账号」显示 ceshi、admin，「ego profile」显示「Profile 2 · ceshi」「Profile 3 · admin」；只写 `--account admin` 的第二张测试卡此时不派，卡片显示「等账号 admin」（悬停写被哪张卡占用），worker 的等待说明里写原因；第一张提交后第二张自动派出
 27. [ ] 跨项目占用：项目 A 的测试卡占着 Profile 3 时，项目 B 的 `--account admin` 测试卡不派、卡片显示「等账号 admin」，悬停写「被 A 的 T? 占用」；B 的设置表里 Profile 3 显示「A · T?」；A 的卡提交后约 20 秒内 B 的卡派出；A 的服务停掉后约 3 分钟占用记录失效
 28. [ ] 登录失效：worker 运行 `ateam login-needed --as test-1 --account admin "停在登录页"` 后，卡进入等待答复，提问以「【需要用户决定】」开头、写明在 ego lite 里切到哪个 profile 重新登录；leader 收到事件；设置表里那个 profile 显示「需要登录」和「已登录」按钮，此时别的 `--account admin` 卡不派；点「已登录」后该 profile 回到可分配，等它的 worker 自动收到「用户已重新登录」的答复并继续；分到两个 profile 却不带 `--account` 时提示指明账号
 29. [ ] 平台自带浏览器 + 测试账号：设置选「平台自带」时，带 `--account ceshi` 的测试卡输出「## 浏览器」里写明要用的测试账号，不分 profile、不等待
-30. [ ] 测试浏览器本机通用：设置页「测试浏览器」分组标着「本机通用」，「worker」分组里不再有「测试用的浏览器」；在项目 A 的看板把它改成 ego-browser，打开项目 B 的看板设置（不刷新等约 20 秒，或刷新页面）也显示 ego-browser 和同一张 profile 表，B 的 test worker 新领测试卡输出「## 浏览器：ego-browser」；在 B 改回「平台自带」后 A 也跟着变；`~/.config/ateam/settings.json` 里记着 testBrowser
+30. [ ] 测试浏览器本机通用：设置页「测试浏览器」分组标着「本机通用」，「worker」分组里不再有「测试用的浏览器」；在项目 A 的看板把它改成 ego-browser，打开项目 B 的看板设置（不刷新等约 20 秒，或刷新页面）也显示 ego-browser，B 的 test worker 新领测试卡输出「## 浏览器：ego-browser」；在 B 改回「平台自带」后 A 也跟着变；`~/.config/ateam/settings.json` 里记着 testBrowser
+31. [ ] 共用账号表：项目 A 的「测试账号」表上方「共用此表的项目」列出本机其他项目；在 A 登记 Profile 2 = ceshi、在 B 登记 Profile 3 = admin，A 里点亮 B 后两边的表都是 ceshi + admin，B 的设置里 A 也是点亮的；B 的 test worker 用 `ateam login-needed` 标 Profile 2 需要登录后，A 的表里 Profile 2 也显示「需要登录」，在 A 点「已登录」后约 20 秒内 B 那个 worker 收到答复；在 B 里取消 A，两边保留同样的登记，之后各改各的互不影响；A 的卡占着 Profile 2 时，不共用的项目 C 也分不到 Profile 2
 
 
 ## 存储与自检

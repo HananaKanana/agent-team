@@ -167,7 +167,7 @@ export function loginWait(agentId, account = '', note = '') {
   note = String(note ?? '').trim();
   task.loginWait = profile.id;
   const who = profile.account ? `账号 ${profile.account}` : '测试账号';
-  ask(agentId, `ego profile「${profile.name}」的登录已失效${note ? `（${note}）` : ''}，需要用户在 ego lite 中切到「${profile.name}」重新登录${who}。登录后请在看板「设置 → 测试用 profile」中点「已登录」（会自动答复我），或直接答复。`, true);
+  ask(agentId, `ego profile「${profile.name}」的登录已失效${note ? `（${note}）` : ''}，需要用户在 ego lite 中切到「${profile.name}」重新登录${who}。登录后请在看板「设置 → 测试账号」中点「已登录」（会自动答复我），或直接答复。`, true);
   return { task, profile };
 }
 // 用户在看板点了「已登录」：本项目里等这个 profile 登录的提问自动答复

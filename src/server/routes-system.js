@@ -19,7 +19,7 @@ import { leaderOnline, leaderSeenAt, pushSoon, streams, watchers } from './live.
 import { liveProjects } from './projects.js';
 import { readRules, readTestTemplate, writeTestTemplate } from './rules.js';
 import { doctor, egoProfiles, egoView, recheck, refreshEgoProfiles, spawnRoles } from './agents.js';
-import { clearLogin, setProfileAccount } from '../ego-share.js';
+import { clearLogin, setProfileAccount, setShared } from '../ego-share.js';
 import { checkUpdate, startUpdate, stopServer, updateInfo, updateSummary } from './update.js';
 import { attention } from './attention.js';
 import { digestMessage } from './push.js';
@@ -194,13 +194,19 @@ export const systemRoutes = {
   },
   // 看板「设置 → 测试用 profile」：登记 profile 登的账号（只存账号名）；空 = 取消登记，不再分配
   'POST /api/ego-profiles/account': (b) => {
-    setProfileAccount(b.id, b.account);
+    setProfileAccount(root, b.id, b.account);
+    pushSoon();
+    return egoView();
+  },
+  // 与其他项目共用账号表（登录同一套账号的项目，比如单点登录）：path 是对方项目目录，on 为 false 时取消共用
+  'POST /api/ego-profiles/share': (b) => {
+    setShared(root, b.path, !!b.on);
     pushSoon();
     return egoView();
   },
   // 用户重新登录好了：清掉「需要登录」，本项目里等它的提问自动答复
   'POST /api/ego-profiles/login-done': (b) => {
-    const was = clearLogin(b.id);
+    const was = clearLogin(root, b.id);
     const answered = store.loginDone(String(b.id ?? ''), was?.name ?? egoProfiles.list.find((p) => p.id === b.id)?.name ?? '');
     pushSoon();
     return { answered, other: was && was.project !== projectName(root) ? was : null };

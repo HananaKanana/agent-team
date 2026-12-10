@@ -18,6 +18,7 @@ import { checkPush } from './server/push.js';
 import { loadUsageHistory, snapshotTokens, usageReport } from './server/usage.js';
 import { boardCommit, boardCommitSoon, loadSyncConfig, syncAuto, syncCfg, syncTick } from './server/sync.js';
 import { killPrompter } from './server/routes-demo.js';
+import { loginFlags } from './ego-share.js';
 
 
 // argv：启动参数（重启时原样带上，端口固定为当前端口）
@@ -54,6 +55,12 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   let browser = store.config().testBrowser;
   const crossTimer = setInterval(() => {
     ensureProject(root);
+    // 共用账号表的别的项目在它的看板上点了「已登录」：本项目等这个 profile 的提问也答复掉
+    const waits = store.state.tasks.filter((t) => t.loginWait);
+    if (waits.length) {
+      const flags = loginFlags(root);
+      for (const id of new Set(waits.map((t) => t.loginWait))) if (!flags[id]) store.loginDone(id);
+    }
     if (store.config().testBrowser !== browser) {
       browser = store.config().testBrowser;
       recheck().catch(() => {});

@@ -156,7 +156,7 @@ ateam hook install --platform workbuddy   # WorkBuddy
 
 - **平台自带**（默认）：WorkBuddy 用它自带的 Chrome 插件，不用另外装。DeepSeek Harness 再装一份浏览器说明书 [browser-cdp-setup](skills/browser-cdp-setup/SKILL.md)（`ln -s ~/code/agent-team/skills/browser-cdp-setup ~/.agents/skills/browser-cdp-setup`），按它第 2 节配好 DeepSeek Harness 插件；看板「帮助 → 安装」最下面有「写入配置」按钮（ateam 替你改 DeepSeek Harness 配置，改完重启 DeepSeek Harness）。测试专用的 Chrome 由 worker 自己打开，第一次它会请你在那个窗口里把要测的网站登录一次。
 - **ego-browser**：打开 <https://lite.ego.app> 下载安装 ego lite，安装时会自动把 skill 链接到各 agent 平台，DeepSeek Harness 和 WorkBuddy 都能用；被测网站在 ego lite 里登录一次。
-  - 多个 test worker 并行测试、被测项目会「新登录作废旧会话」时，在 ego lite 里多建几个 profile，各自登录一个测试账号，再到设置页「测试用 profile」里给每个 profile 填上它登录的**账号名**（只填账号名，不存口令；这张表本机所有项目共用）。ateam 只分配登记过账号的 profile，没登记的（包括你自己用的默认 profile）一律不碰；一个都没登记时沿用老规则，用名称以 `ateam` 开头的 profile。
+  - 多个 test worker 并行测试、被测项目会「新登录作废旧会话」时，在 ego lite 里多建几个 profile，各自登录一个测试账号，再到设置页「测试账号」里给每个 profile 填上它登录的**账号名**（只填账号名，不存口令）。这张表按项目登记：不同项目测的系统不同，同一个 profile 在各项目里可以登记不同的账号；登录同一套账号的项目（比如单点登录的 platform 和 ai-studio），在表上方「共用此表的项目」里点选对方，就共用一张表，「需要登录」的标记也一起共用。不管哪张表，一个 profile 同一时间只给一张卡用，别的项目的卡也算。ateam 只分配登记过账号的 profile，没登记的（包括你自己用的默认 profile）一律不碰；一个都没登记时沿用老规则，用名称以 `ateam` 开头的 profile。
     - 测试卡用 `--account ceshi,admin` 写要用的账号：派卡时每个账号各分一个登着它的空闲 profile，凑齐了才派；被占用时卡上显示「等账号 admin」，空出来自动派。没写账号的卡分任意一个空闲的。
     - 占用记录本机所有项目共用：platform 的 T260 占着 Profile 3 时，ai-studio 的卡不会再分到它。表里能看到每个 profile 被哪个项目的哪张卡占用；卡提交、作废、收回或 worker 离线后释放。
     - 登录会过期：worker 领卡后先核对右上角头像，对不上或停在登录页就运行 `ateam login-needed`，这个 profile 标成「需要登录」、不再分配，leader 收到提问转告你。你在 ego lite 里重新登录后，到表里点「已登录」，等它的 worker 自动收到答复继续。
@@ -397,7 +397,7 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 | review | 提交检查命令、单条命令超时 | 空；15 分钟 |
 | | review 编译命令（`ateam review build` 用，行首 `[web/]` 限定路径）、review 编译目录（`{task}` 换成卡号，空为系统临时目录） | 空；空 |
 | | 打回次数上限：到了就挂起 | 3 |
-| 测试浏览器（本机通用） | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用；选 ego-browser 时下面是测试用 profile 的账号表 | 平台自带 |
+| 测试浏览器（本机通用） | 测试用的浏览器：平台自带 / ego-browser，test 和 ux worker 用；选 ego-browser 时下面的「测试账号」分组是本项目的 profile 账号表（可与其他项目共用） | 平台自带 |
 | leader | leader 离线时自动进入无 leader 模式、离线判定时长 | 关；10 分钟 |
 
 「多人协作」一组见「七、多人协作」。

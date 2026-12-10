@@ -9,7 +9,7 @@ import { layout, root, store } from './context.js';
 import { installInfo } from './install-info.js';
 import { pushSoon } from './live.js';
 import { usageReport } from './usage.js';
-import { foreignHeld, loginFlags, profileAccounts, publishHeld } from '../ego-share.js';
+import { foreignHeld, loginFlags, profileAccounts, publishHeld, shareView } from '../ego-share.js';
 
 export const spawnTimes = []; // 最近启动 worker 的时间，算上还没加入的
 export let doctor = null; // 自检结果：启动后在后台跑一次，看板打开「待处理」、点「修复」时重跑
@@ -64,8 +64,8 @@ function egoRaw() {
 // 分配用：all 是登记过账号的 profile（老规则下是 ateam 开头的），login 标着需要用户登录；list 是其中现在能分的
 export function egoSource() {
   const raw = egoRaw();
-  const accounts = profileAccounts();
-  const login = loginFlags();
+  const accounts = profileAccounts(root);
+  const login = loginFlags(root);
   const registered = raw.filter((p) => accounts[p.id]);
   const all = registered.length
     ? registered.map((p) => ({ ...p, account: accounts[p.id], ...(login[p.id] ? { login: true } : {}) }))
@@ -79,8 +79,8 @@ export function egoProfileList() {
 export function egoView() {
   if (store.config().testBrowser !== 'ego') return null;
   const raw = egoRaw();
-  const accounts = profileAccounts();
-  const login = loginFlags();
+  const accounts = profileAccounts(root);
+  const login = loginFlags(root);
   const foreign = foreignHeld(root);
   const mine = new Map(store.heldEgoProfiles().map((h) => [h.id, h]));
   const legacy = !raw.some((p) => accounts[p.id]);
@@ -93,7 +93,7 @@ export function egoView() {
       ...(h ? { holder: { project: h.project ?? null, task: h.task, agent: h.agent } } : {}),
     };
   });
-  return { ...egoProfiles, list: rows, legacy };
+  return { ...egoProfiles, list: rows, legacy, share: shareView(root) };
 }
 // 本项目占着的 profile 写进整机共享的记录（内容没变时每分钟心跳一次）
 export function publishEgo() {

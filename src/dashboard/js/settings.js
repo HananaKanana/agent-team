@@ -52,7 +52,7 @@ try { slimLanes = prefs.get('ateam.slimLanes') === '1'; } catch {}
 // 悬停卡片时标出依赖关系：默认关闭（框和标签多了看着重）
 export let showRelations = false;
 try { showRelations = prefs.get('ateam.showRelations') === '1'; } catch {}
-// 「测试用的浏览器」选 ego-browser 时：列出自动启用的测试用 profile（ego 中名称以 ateam 开头的 profile）
+// 「测试用的浏览器」选 ego-browser 时：本项目的测试账号表（profile → 账号），可与登录同一套账号的项目共用
 let egoRefreshing = false;
 async function refreshEgoProfiles() {
   egoRefreshing = true;
@@ -100,15 +100,24 @@ function egoProfilesSetting() {
   const body = !info.at ? el('p', { class: 'hint' }, '正在读取 ego 中的 profile……')
     : !list.length ? el('p', { class: 'hint' }, '未读取到默认 profile 以外的 profile。请先在 ego lite 中新建 profile，再点击「刷新」。')
     : el('div', { class: 'ego-table' }, el('div', { class: 'ego-row ego-head' }, el('span', null, 'Profile'), el('span', null, '账号名'), el('span', null, '状态')), list.map((p) => egoProfileRow(p, info.legacy)));
+  // 共用：点亮的项目和本项目用同一张表（单点登录等登录同一套账号的项目）
+  const share = info.share ?? [];
+  const shareRow = share.length ? el('div', { class: 'ego-share' },
+    el('span', { class: 'ego-share-label' }, '共用此表的项目'),
+    el('div', { class: 'role-chips' }, share.map((p) => el('button', {
+      type: 'button', class: `role-chip${p.shared ? ' on' : ''}`, 'aria-pressed': String(p.shared), title: p.path,
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); egoPost('/api/ego-profiles/share', { path: p.path, on: !p.shared }); },
+    }, p.shared ? icon('tick') : null, p.name)))) : null;
   return el('div', { class: 'setting setting-block ego-block' },
     el('div', { class: 'ego-top' },
       el('span', null,
         el('b', null, '测试用 profile'),
-        el('span', { class: 'hint' }, '填写各 profile 已登录的测试账号名，test worker 按任务指定的账号（--account）领用对应 profile，每个 profile 同一时间只供一个任务使用。',
+        el('span', { class: 'hint' }, '填写各 profile 在本项目被测系统中登录的测试账号名，test worker 按任务指定的账号（--account）领用对应 profile。登录同一套账号的项目（如单点登录）可在下方选择共用此表。每个 profile 同一时间只供一个任务使用（包括其他项目的任务）。',
           el('strong', null, '仅保存账号名，不保存口令。'), '未登记的 profile（包括默认 profile）不会被分配。'),
         info.legacy && list.some((p) => p.active) ? el('span', { class: 'hint' }, '尚未登记任何账号，暂按原规则使用名称以 ateam 开头的 profile。') : null,
         info.error ? el('span', { class: 'hint warn' }, info.error) : null),
       btn),
+    shareRow,
     body);
 }
 // 角色多选：标准角色是勾选块，自定义角色写在后面的输入框里（空格或逗号分隔）
@@ -170,7 +179,7 @@ function settingRow(it, cfg) {
   const block = it.type === 'text' || it.type === 'line';
   const row = el(block ? 'div' : 'label', { class: block ? 'setting setting-block' : 'setting' }, input, el('span', null, el('b', null, it.label), el('span', { class: 'hint' }, hint)));
   if (it.roles && cfg[it.key]) return [row, rolesSetting(it.roles, cfg[it.roles] ?? [])];
-  return it.key === 'testBrowser' && cfg.testBrowser === 'ego' ? [row, egoProfilesSetting()] : row;
+  return row;
 }
 export function settingsPage() {
   const cfg = data.config || {};
@@ -183,6 +192,8 @@ export function settingsPage() {
     syncSettings(),
     groupHead('测试浏览器', true),
     MACHINE_ITEMS.map((it) => settingRow(it, cfg)),
+    // 测试账号表按项目登记（可与其他项目共用），不属于本机通用
+    cfg.testBrowser === 'ego' ? [groupHead('测试账号'), egoProfilesSetting()] : null,
     groupHead('显示偏好', true),
     (() => {
       const input = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });

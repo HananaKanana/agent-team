@@ -286,7 +286,7 @@ export function browserSection(choice, { space, agentId, demo = false, profile =
         ? [`4. 这个 profile ${names}由 ateam 分给你独占，登录状态只属于你。被测网站没登录就${accounts.length ? `用测试账号 **${accounts.join('、')}**` : '用测试账号'}自己登录（口令按项目约定，没有约定就 \`ateam ask --as ${agentId}\` 问），不用 \`handOff\` 找用户。**不要调用 \`profiles()\` 自己挑，也不要换别的 profile。**`]
         : [`4. 被测网站没登录：\`await task.handOff()\` 后运行 ateam ask --as ${agentId} "请在 ego 浏览器里登录 <网站>${accounts.length ? `（账号 ${accounts.join('、')}）` : ''}"，等答复后用 \`takeOverTaskSpace\` 接回同一个空间。`];
     const missing = profile?.missing?.length
-      ? [`   注意：账号 ${profile.missing.join('、')} 没有登记对应的 profile（或都不可用），先 \`ateam ask --as ${agentId}\` 请用户在看板「设置 → 测试用 profile」里登记或重新登录，不要用别的账号顶替。`]
+      ? [`   注意：账号 ${profile.missing.join('、')} 没有登记对应的 profile（或都不可用），先 \`ateam ask --as ${agentId}\` 请用户在看板「设置 → 测试账号」里登记或重新登录，不要用别的账号顶替。`]
       : [];
     return [
       '',

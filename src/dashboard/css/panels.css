@@ -308,6 +308,10 @@ select.setting-num { width: auto; text-align: left; }
 .ego-top { display: flex; align-items: flex-start; gap: 16px; }
 .ego-top > span { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .ego-top .hint strong { color: var(--ink); font-weight: 600; }
+/* 共用此表的项目：标签在左，项目开关块在右，和下面的表左对齐 */
+.ego-share { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ego-share-label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.ego-share .role-chips { padding: 0; }
 .hint.warn { color: var(--rework); }
 .ego-table { border: 1px solid var(--line-soft); border-radius: 8px; background: var(--raised); overflow: hidden; }
 .ego-row { display: grid; grid-template-columns: minmax(96px, 1fr) 150px minmax(150px, 1.3fr); align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-top: 1px solid var(--line-soft); font-size: 13px; }

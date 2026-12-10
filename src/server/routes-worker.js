@@ -5,7 +5,7 @@ import { commitPaths, commitTitle, pendingFiles } from '../git.js';
 import { root, store } from './context.js';
 import { serial } from './http.js';
 import { waiters, waitRenewAt } from './live.js';
-import { markLogin } from '../ego-share.js';
+import { markLogin, setProfileAccount } from '../ego-share.js';
 import { projectName } from '../install.js';
 
 const WAIT_RENEW_GAP_MS = 2000;
@@ -32,6 +32,13 @@ export const workerRoutes = {
     const { task, profile } = store.loginWait(b.as, b.account, b.text);
     markLogin(root, profile.id, { name: profile.name, account: profile.account ?? '', project: projectName(root), task: task.id, agent: b.as, note: String(b.text ?? '').slice(0, 300) });
     return { task, profile };
+  },
+  // 在没登记账号的 profile 里登录好、核对过头像：把账号名登记到本项目的账号表（只存账号名）
+  'POST /api/login-ok': (b) => {
+    const { task, profile, account } = store.loginOk(b.as, b.account);
+    setProfileAccount(root, profile.id, account);
+    store.loginRegistered(task.id, profile.id, account, b.as);
+    return { task, profile: { ...profile, account } };
   },
   // 提交检查：CLI 先问要跑哪些命令，在 worker 那边跑（编译可能要几分钟，不能占着服务），没通过再报回来记到时间线上
   'POST /api/submit-check/plan': async (b) => {

@@ -69,6 +69,7 @@ worker
   ateam ack <回执号> --as <ID>（回执工具调用后收到的「# ateam 补充说明」）
   ateam tab-lost --as <ID>（自己的浏览器标签页没了，才需要；之后可以再开一次）
   ateam login-needed --as <ID> [--account <账号>] "<看到的情况>"（ego profile 的头像对不上或停在登录页：标成需要用户登录并通知 leader）
+  ateam login-ok --as <ID> --account <账号>（在没登记账号的 ego profile 里登录好、核对过头像：把账号名登记到看板）
   ateam ask --as <ID> "<问题>" [--user]（--user：需要用户本人决定的问题，如技术选型）
   ateam submit --as <ID> "<总结>" [--no-changes]
   ateam demo step --as <ID> 3/12 "<这一步做什么>" [--slow]
@@ -670,6 +671,12 @@ const commands = {
     const as = requireAs(flags);
     const { task, profile } = await request('POST', '/api/login-needed', { as, account: flags.account ?? '', text: positional[0] ?? '' });
     return `已把 ego profile「${profile.name}」${profile.account ? `（账号 ${profile.account}）` : ''}标成需要用户登录，并就 ${task.id} 通知 leader 转告用户。请运行 ateam wait --as ${as} 等待答复；收到后刷新页面、确认头像对得上再继续，不要自己登录或换 profile。`;
+  },
+
+  async 'login-ok'({ flags }) {
+    const as = requireAs(flags);
+    const { task, profile } = await request('POST', '/api/login-ok', { as, account: flags.account ?? '' });
+    return `已把 ego profile「${profile.name}」登记为账号 ${profile.account}（看板「设置 → 测试账号」里可见，只记账号名）。之后要用这个账号的测试卡会直接分到这个 profile。继续做 ${task.id}。`;
   },
 
   async projects({ positional }) {

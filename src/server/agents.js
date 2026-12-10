@@ -17,8 +17,8 @@ export async function recheck() {
   doctor = await runDoctor({ root, install: installInfo(), multi: layout.mode === 'multi', testBrowser: store.config().testBrowser });
   pushSoon();
 }
-// ego-browser 的 profile 列表（不含默认 profile，那是用户自己用的）。只有在看板「设置」里登记了账号的才分给 worker；
-// 一个都没登记时沿用老规则：名称以 ateam 开头的自动启用。ego 没有新建 profile 的接口，
+// ego-browser 的 profile 列表（不含默认 profile，那是用户自己用的）。分给 worker 的是在看板「设置」里登记了账号的，
+// 以及名称以 ateam 开头的（没登记时由 worker 自己登录，再用 ateam login-ok 登记账号名）；其余一律不碰。ego 没有新建 profile 的接口，
 // 用户在 ego lite 里新建，看板「刷新」或过 5 分钟后重新读取。只在「测试用的浏览器」选了 ego-browser 时读
 const EGO_PROFILE_TTL = 5 * 60 * 1000;
 export let egoProfiles = { list: [], at: 0, error: null };
@@ -66,10 +66,9 @@ export function egoSource() {
   const raw = egoRaw();
   const accounts = profileAccounts(root);
   const login = loginFlags(root);
-  const registered = raw.filter((p) => accounts[p.id]);
-  const all = registered.length
-    ? registered.map((p) => ({ ...p, account: accounts[p.id], ...(login[p.id] ? { login: true } : {}) }))
-    : raw.filter((p) => /^ateam/i.test(p.name)).map((p) => ({ ...p, account: null }));
+  // 登记过账号的，加上名称以 ateam 开头、还没登记的（专门建给 ateam 用的，worker 自己登录后用 ateam login-ok 登记）
+  const all = raw.filter((p) => accounts[p.id] || /^ateam/i.test(p.name))
+    .map((p) => ({ ...p, account: accounts[p.id] ?? null, ...(accounts[p.id] && login[p.id] ? { login: true } : {}) }));
   return { all, list: all.filter((p) => !p.login), foreign: foreignHeld(root) };
 }
 export function egoProfileList() {
@@ -88,7 +87,7 @@ export function egoView() {
     const h = mine.get(p.id) ?? foreign.get(p.id);
     return {
       id: p.id, name: p.name, account: accounts[p.id] ?? '',
-      active: legacy ? /^ateam/i.test(p.name) : !!accounts[p.id],
+      active: !!accounts[p.id] || /^ateam/i.test(p.name),
       ...(login[p.id] ? { login: login[p.id] } : {}),
       ...(h ? { holder: { project: h.project ?? null, task: h.task, agent: h.agent } } : {}),
     };

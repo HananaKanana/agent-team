@@ -67,7 +67,7 @@ export function tabLost(agentId) {
   return agent;
 }
 // ego-browser 测试用 profile 分配。服务从 ego 读出 profile 列表，只传进来在看板「设置」里登记过账号的 profile
-// （一个都没登记时沿用老规则：名称以 ateam 开头的 profile，account 为 null），标着「需要登录」的不传。
+// 和名称以 ateam 开头、还没登记的 profile（account 为 null，按账号分时排在登记过的后面，分到的卡标 unregistered），标着「需要登录」的不传。
 // 一个 profile 同时只给一个 worker：被别的 worker 进行中的卡（含预演、演播）占着、或被本机别的项目占着就不给。
 // 本项目的占用直接按卡的状态算，卡提交、作废、收回或 worker 下线后状态一变就自然空出来，不单独记释放。
 // 卡写了账号（--account ceshi,admin）：每个账号各分一个登着这个账号的 profile，凑齐了才派（见 accountBlock）。
@@ -127,11 +127,11 @@ export function assignEgoProfile(taskId, agentId, list = egoSource().list, forei
       const bound = list.filter((p) => p.account === account);
       // 老规则（没登记账号）下 profile 没有账号：分一个，worker 自己用这个账号登录
       const p = pickFrom(bound.length ? bound : list.filter((x) => !x.account));
-      if (p) picks.push({ id: p.id, name: p.name, account }); else missing.push(account);
+      if (p) picks.push({ id: p.id, name: p.name, account, ...(p.account ? {} : { unregistered: true }) }); else missing.push(account);
     }
   } else {
     const p = pickFrom(list);
-    if (p) picks.push({ id: p.id, name: p.name, account: p.account ?? null });
+    if (p) picks.push({ id: p.id, name: p.name, account: p.account ?? null, ...(p.account ? {} : { unregistered: true }) });
   }
   if (!picks.length) {
     if (!task.egoShared) {
@@ -152,6 +152,31 @@ export function assignEgoProfile(taskId, agentId, list = egoSource().list, forei
   }
   if (agent && agent.egoProfile !== picks[0].id) { agent.egoProfile = picks[0].id; changed(); }
   return { id: picks[0].id, name: picks[0].name, account: picks[0].account, all: picks, missing };
+}
+// worker 在没登记账号的 profile 里登录好、核对过头像：ateam login-ok 把账号名登记到看板的账号表（服务写表），下次按账号直接分。
+// 返回要登记的 { profile, account }；这个 profile 已登记成别的账号时不改（那是登录失效，用 login-needed）
+export function loginOk(agentId, account = '') {
+  const agent = findAgent(agentId);
+  const task = agent?.currentTask && getTask(agent.currentTask);
+  if (!task || !['working', 'asking', 'demoing', 'wrapping'].includes(task.status)) throw new AteamError('BAD_STATE', '你手上没有进行中的任务。');
+  const mine = taskProfiles(task);
+  if (!mine.length) throw new AteamError('BAD_STATE', `${task.id} 没有分配测试用的 ego profile，不需要登记账号。`);
+  account = String(account ?? '').trim();
+  if (!account) throw new AteamError('INVALID', `请用 --account 写明你核对过的账号名（右上角头像 / 用户名对应的账号），例如 ateam login-ok --as ${agentId} --account ceshi。只写账号名，不写口令。`);
+  const profile = mine.length === 1 ? mine[0] : mine.find((p) => p.account === account);
+  if (!profile) throw new AteamError('INVALID', `${task.id} 分到的 profile 里没有要用账号 ${account} 的：${mine.map((p) => `「${p.name}」${p.account ?? ''}`).join('、')}。`);
+  if (!profile.unregistered && profile.account && profile.account !== account) throw new AteamError('INVALID', `「${profile.name}」登记的是账号 ${profile.account}，头像对不上请用 ateam login-needed --as ${agentId} 标成需要登录，不要改登记。`);
+  return { task, profile, account };
+}
+// 账号登记好了：卡上记的 profile 不再算未登记
+export function loginRegistered(taskId, profileId, account, agentId) {
+  const task = getTask(taskId);
+  const p = taskProfiles(task).find((x) => x.id === profileId);
+  if (!p) return;
+  p.account = account;
+  delete p.unregistered;
+  addHistory(task, 'profile', agentId, `已把 ego profile「${p.name}」登记为账号 ${account}`);
+  changed();
 }
 // worker 领卡后核对登录状态：右上角头像 / 用户名对不上，或停在登录页 → ateam login-needed。
 // 标出是哪个 profile（服务把它记进整机共享的「需要登录」，不再分给别人），再以「需要用户处理」的提问通知 leader 转告用户

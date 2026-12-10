@@ -18,7 +18,7 @@ import {
 import { answer, approve, recordReviewBuild, reject, release } from './store/review.js';
 import { ackNote, messageAgent, noteForHookSession, noteTask, userReply } from './store/notes.js';
 import {
-  accountBlock, agentIdOfHookSession, assignEgoProfile, bindHookSession, boundSessions, browserGuard, heldEgoProfiles, loginDone, loginWait, setEgoSource, tabLost
+  accountBlock, agentIdOfHookSession, assignEgoProfile, bindHookSession, boundSessions, browserGuard, heldEgoProfiles, loginDone, loginOk, loginRegistered, loginWait, setEgoSource, tabLost
 } from './store/hooks.js';
 import { checkIdle, checkStaffing, setLeaderAway, staffingNeeds } from './store/no-leader.js';
 import { cards, critiqueQueue, handleCritique, ruleCritique, submitCritique } from './store/critique.js';
@@ -49,7 +49,7 @@ export function createStore({ state, now, leaseMs, idleMs, onChange, onRotate } 
     nextFor, waitingInfo, progress, ask, submitCheckPlan, recordCheckFail, taskForSubmit, addCommits, recordSubmit,
     pauseDemo, resumeDemo, holdTask, holdJob, acceptJobs, setPriority, assignTask, submitCritique, handleCritique, ruleCritique, noteTask, noteForHookSession, ackNote, assignEgoProfile, browserGuard, tabLost, bindHookSession, agentIdOfHookSession, agentSegments, digestSent, markDigest, boundSessions, setTaskTokens, markRotate, messageAgent, leaderOpenedTask, userReply, critiqueQueue, cards, dispatchOrder, approve, reject, answer, release, cancel, cancelJob, reclaim, hideAgents, dismiss, keepAgents, setSettings, staffingNeeds, checkStaffing, keepWaiting, checkIdle, report, sweep, noteActivity,
     getJob, getTask, pendingActions, takeEvents, overlapsFor, setPeerTasks,
-    accountBlock, accountWaits, heldEgoProfiles, loginDone, loginWait, setEgoSource, depOk, externalDeps, setExternalDeps,
+    accountBlock, accountWaits, heldEgoProfiles, loginDone, loginOk, loginRegistered, loginWait, setEgoSource, depOk, externalDeps, setExternalDeps,
     setLeaderAway, clashes, addDemo, demoBlockers, markOpsCleared, startDemo, stopDemo, releaseDemo, demoFrozen, demoStep, demoEnd, demoTaskForSave, recordDemoSave, expireDemoRequests,
   };
 

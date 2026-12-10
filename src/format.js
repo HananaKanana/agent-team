@@ -271,8 +271,9 @@ export function browserSection(choice, { space, agentId, demo = false, profile =
     const list = own ? (profile.all ?? [profile]) : [];
     const spaceOf = (p) => `${space}-${p.name.replace(/\s+/g, '-')}`;
     const callOf = (p) => `taskSpace("${spaceOf(p)}", { profileId: "${p.id}" })`;
-    // 登记过账号的 profile 由用户登录好；没登记账号的（老规则：名称以 ateam 开头）由 worker 自己用测试账号登录
-    const registered = list.length && list.every((p) => p.account);
+    // 登记过账号的 profile 由用户登录好；没登记账号的（名称以 ateam 开头）由 worker 自己用测试账号登录，核对头像后 ateam login-ok 登记
+    const registered = list.length && list.every((p) => p.account && !p.unregistered);
+    const fresh = list.filter((p) => p.unregistered);
     const spaces = list.length > 1
       ? [`2. 这张卡要同时用 ${list.length} 个账号，每个账号一个 TaskSpace，掉线重来也用这些名字和参数接着用；换页面在各自的页面里 \`goto\`，不要每个地址新开页面：`,
         ...list.map((p) => `   - 账号 ${p.account}：\`${callOf(p)}\``)]
@@ -283,7 +284,7 @@ export function browserSection(choice, { space, agentId, demo = false, profile =
     const login = registered
       ? [`4. ${names}由 ateam 分给你独占，用户已经在里面登录好了对应的账号。**开工前先核对**：在${list.length > 1 ? '每个空间' : '空间'}里打开被测网站，看右上角的头像 / 用户名是不是对应的账号。对不上、或停在登录页：**不要自己登录、不要换 profile**，运行 \`ateam login-needed --as ${agentId}${list.length > 1 ? ' --account <账号>' : ''} "<看到的情况>"\`，它会把这个 profile 标成「需要登录」并通知用户，收到答复后刷新页面、再核对一次再继续。测试中途被踢回登录页也这样处理。**不要调用 \`profiles()\` 自己挑。**`]
       : own
-        ? [`4. 这个 profile ${names}由 ateam 分给你独占，登录状态只属于你。被测网站没登录就${accounts.length ? `用测试账号 **${accounts.join('、')}**` : '用测试账号'}自己登录（口令按项目约定，没有约定就 \`ateam ask --as ${agentId}\` 问），不用 \`handOff\` 找用户。**不要调用 \`profiles()\` 自己挑，也不要换别的 profile。**`]
+        ? [`4. ${names}由 ateam 分给你独占，登录状态只属于你。${list.some((p) => !p.unregistered) ? `其中${list.filter((p) => !p.unregistered).map((p) => `「${p.name}」`).join('、')}用户已登录好对应账号，开工前核对右上角头像，对不上就运行 \`ateam login-needed --as ${agentId} --account <账号>\`，不要自己登录。` : ''}${fresh.map((p) => `「${p.name}」`).join('、')}还没登记账号：被测网站没登录就${accounts.length ? `用测试账号 **${fresh.map((p) => p.account).filter(Boolean).join('、') || accounts.join('、')}**` : '用测试账号'}自己登录（口令按项目约定，没有约定就 \`ateam ask --as ${agentId}\` 问），不用 \`handOff\` 找用户。**登录好后核对右上角头像 / 用户名，确认是这个账号，再运行 \`ateam login-ok --as ${agentId} --account <账号名>\`**${fresh.length > 1 ? '（每个 profile 各运行一次）' : ''}，把账号名登记到看板（只登记账号名，不写口令），之后要用这个账号的卡会直接分到这个 profile。**不要调用 \`profiles()\` 自己挑，也不要换别的 profile。**`]
         : [`4. 被测网站没登录：\`await task.handOff()\` 后运行 ateam ask --as ${agentId} "请在 ego 浏览器里登录 <网站>${accounts.length ? `（账号 ${accounts.join('、')}）` : ''}"，等答复后用 \`takeOverTaskSpace\` 接回同一个空间。`];
     const missing = profile?.missing?.length
       ? [`   注意：账号 ${profile.missing.join('、')} 没有登记对应的 profile（或都不可用），先 \`ateam ask --as ${agentId}\` 请用户在看板「设置 → 测试账号」里登记或重新登录，不要用别的账号顶替。`]

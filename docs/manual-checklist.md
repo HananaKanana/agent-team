@@ -222,7 +222,7 @@
 11. [ ] 设置「测试用的浏览器」选 ego-browser：test worker 领到测试卡时输出有「## 浏览器：ego-browser」（写明先加载 ego-browser skill、没装就运行 `ego-browser skill` 命令、以卡号命名的 TaskSpace、测完 finish、没登录时 handOff 后 ateam ask），worker 只用 ego-browser；改回「平台自带」后新领的卡写「平台自带，不用 ego-browser」
 12. [ ] 选 ego-browser 但没装 ego lite：「待处理」出现自检「ego-browser」问题，提示打开 lite.ego.app 安装；装好后打开「待处理」该项消失；「安装」页「可选：测试浏览器」方式一显示已安装或给出 lite.ego.app 链接（新标签页打开）
 13. [ ] 演播按录的工具走：操作记录写「工具：ego-browser」的演播卡，即使设置是平台自带，演播输出也写 ego-browser；预演按设置选，录下的「工具：」随之变化
-14. [ ] ego profile 分配（老规则）：一个账号都没登记时，在 ego lite 里新建 ateam1、ateam2、ateam3 三个 profile，设置选 ego-browser 后「测试用 profile」表里这三行显示「空闲」、其余显示「不参与分配」，并提示暂按原规则使用 ateam 开头的 profile（新建第 4 个后点「刷新」能读到）；两个 test worker 同时领测试卡，输出里 `taskSpace("<卡号>-ateamN", { profileId: ... })` 的 profile 不同，卡详情「ego profile」和时间线显示用的哪个
+14. [ ] ego profile 分配（ateam 开头）：在 ego lite 里新建 ateam1、ateam2、ateam3 三个 profile，设置选 ego-browser 后「测试账号」表里这三行显示「空闲」、其余未登记的显示「不参与分配」（新建第 4 个后点「刷新」能读到）；两个 test worker 同时领测试卡，输出里 `taskSpace("<卡号>-ateamN", { profileId: ... })` 的 profile 不同，卡详情「ego profile」和时间线显示用的哪个；给别的 profile 登记账号后，ateam 开头的这几个仍然显示「空闲」、照样分配
 15. [ ] ego profile 释放与沿用：一张卡提交后它的 profile 能分给别的 worker；同一 worker 连续两张卡分到同一个 profile；打回重做时沿用原来的 profile 和空间；预演后演播沿用同一个 profile
 16. [ ] ego profile 全被占：4 个 test worker 同时做卡时第 4 个的输出用 `taskSpace("<卡号>")`，并提示可能与其他 worker 共用登录状态，卡详情显示「默认（测试用 profile 均被占用）」；没登记账号、ego 里也没有 ateam 开头的 profile 时，测试卡输出与以前完全一致
 17. [ ] 被测程序自动打开系统默认浏览器：test worker 领测试卡时，「## 浏览器」一节（ego-browser 和平台自带两种都有）写明不在 Safari 等系统默认浏览器里做任何操作、不用 AppleScript 确认或关掉它，把地址拿到指定的浏览器里打开；「自动打开」条目以终端日志为准、`ateam ask` 请用户确认；做一张会自动打开浏览器的测试卡，worker 全程不碰 Safari
@@ -240,7 +240,7 @@
 29. [ ] 平台自带浏览器 + 测试账号：设置选「平台自带」时，带 `--account ceshi` 的测试卡输出「## 浏览器」里写明要用的测试账号，不分 profile、不等待
 30. [ ] 测试浏览器本机通用：设置页「测试浏览器」分组标着「本机通用」，「worker」分组里不再有「测试用的浏览器」；在项目 A 的看板把它改成 ego-browser，打开项目 B 的看板设置（不刷新等约 20 秒，或刷新页面）也显示 ego-browser，B 的 test worker 新领测试卡输出「## 浏览器：ego-browser」；在 B 改回「平台自带」后 A 也跟着变；`~/.config/ateam/settings.json` 里记着 testBrowser
 31. [ ] 共用账号表：项目 A 的「测试账号」表上方「共用此表的项目」列出本机其他项目；在 A 登记 Profile 2 = ceshi、在 B 登记 Profile 3 = admin，A 里点亮 B 后两边的表都是 ceshi + admin，B 的设置里 A 也是点亮的；B 的 test worker 用 `ateam login-needed` 标 Profile 2 需要登录后，A 的表里 Profile 2 也显示「需要登录」，在 A 点「已登录」后约 20 秒内 B 那个 worker 收到答复；在 B 里取消 A，两边保留同样的登记，之后各改各的互不影响；A 的卡占着 Profile 2 时，不共用的项目 C 也分不到 Profile 2
-
+32. [ ] worker 自己登记账号名：ateam1 未登记，派一张 `--account ceshi` 的测试卡，worker 输出写明「ateam1」还没登记账号、自己用 ceshi 登录、核对头像后运行 `ateam login-ok --as <编号> --account ceshi`；运行后看板「测试账号」表里 ateam1 显示 ceshi，卡时间线有「已把 ego profile「ateam1」登记为账号 ceshi」；之后派 `--account ceshi` 的卡直接分到 ateam1，输出改为「用户已登录好」并要求核对头像；ateam1 被占时新的 ceshi 卡显示「等账号 ceshi」，不分 ateam2；对已登记成 admin 的 profile 运行 `login-ok --account ceshi` 被拒并提示用 login-needed
 
 ## 存储与自检
 

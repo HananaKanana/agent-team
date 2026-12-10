@@ -4,21 +4,21 @@
 import * as core from './store/core.js';
 import { initStore } from './store/core.js';
 import { config, setSettings } from './store/settings.js';
-import { compactState, getJob, getTask, leaderOpenedTask } from './store/common.js';
+import { compactState, depOk, externalDeps, getJob, getTask, leaderOpenedTask, setExternalDeps } from './store/common.js';
 import { overlapsFor, setPeerTasks } from './store/paths.js';
 import {
   acceptJobs, addTask, assignTask, cancel, cancelJob, createJob, editJob, editTask, holdJob, holdTask,
   report, setPriority
 } from './store/jobs.js';
 import { dismiss, hideAgents, join, keepAgents, keepWaiting, touch } from './store/workers.js';
-import { clashes, dispatchOrder, nextFor, waitingInfo } from './store/dispatch.js';
+import { accountWaits, clashes, dispatchOrder, nextFor, waitingInfo } from './store/dispatch.js';
 import {
   addCommits, ask, progress, recordCheckFail, recordSubmit, submitCheckPlan, taskForSubmit
 } from './store/work.js';
 import { answer, approve, reject, release } from './store/review.js';
 import { ackNote, messageAgent, noteForHookSession, noteTask, userReply } from './store/notes.js';
 import {
-  agentIdOfHookSession, assignEgoProfile, bindHookSession, boundSessions, browserGuard, tabLost
+  accountBlock, agentIdOfHookSession, assignEgoProfile, bindHookSession, boundSessions, browserGuard, heldEgoProfiles, loginDone, loginWait, setEgoSource, tabLost
 } from './store/hooks.js';
 import { checkIdle, checkStaffing, setLeaderAway, staffingNeeds } from './store/no-leader.js';
 import { cards, critiqueQueue, handleCritique, ruleCritique, submitCritique } from './store/critique.js';
@@ -49,6 +49,7 @@ export function createStore({ state, now, leaseMs, idleMs, onChange, onRotate } 
     nextFor, waitingInfo, progress, ask, submitCheckPlan, recordCheckFail, taskForSubmit, addCommits, recordSubmit,
     pauseDemo, resumeDemo, holdTask, holdJob, acceptJobs, setPriority, assignTask, submitCritique, handleCritique, ruleCritique, noteTask, noteForHookSession, ackNote, assignEgoProfile, browserGuard, tabLost, bindHookSession, agentIdOfHookSession, agentSegments, digestSent, markDigest, boundSessions, setTaskTokens, markRotate, messageAgent, leaderOpenedTask, userReply, critiqueQueue, cards, dispatchOrder, approve, reject, answer, release, cancel, cancelJob, reclaim, hideAgents, dismiss, keepAgents, setSettings, staffingNeeds, checkStaffing, keepWaiting, checkIdle, report, sweep, noteActivity,
     getJob, getTask, pendingActions, takeEvents, overlapsFor, setPeerTasks,
+    accountBlock, accountWaits, heldEgoProfiles, loginDone, loginWait, setEgoSource, depOk, externalDeps, setExternalDeps,
     setLeaderAway, clashes, addDemo, demoBlockers, markOpsCleared, startDemo, stopDemo, releaseDemo, demoFrozen, demoStep, demoEnd, demoTaskForSave, recordDemoSave, expireDemoRequests,
   };
 

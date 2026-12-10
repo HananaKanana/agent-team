@@ -300,3 +300,27 @@ select.setting-num { width: auto; text-align: left; }
 .role-chip .ico { width: 11px; height: 11px; }
 .role-chips .role-extra { width: 96px; height: 26px; padding: 0 8px; border: 1px dashed var(--line); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; }
 .role-chips .role-extra:focus { outline: none; border-style: solid; border-color: var(--brand); }
+/* 设置 → 测试用 profile：一行一个 profile，名称 / 账号名 / 状态三列对齐 */
+.ego-block { gap: 12px; }
+.ego-top { display: flex; align-items: flex-start; gap: 16px; }
+.ego-top > span { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.ego-top .hint strong { color: var(--ink); font-weight: 600; }
+.hint.warn { color: var(--rework); }
+.ego-table { border: 1px solid var(--line-soft); border-radius: 8px; background: var(--raised); overflow: hidden; }
+.ego-row { display: grid; grid-template-columns: minmax(96px, 1fr) 150px minmax(150px, 1.3fr); align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.ego-row:first-child { border-top: none; }
+.ego-head { min-height: 30px; background: var(--surface); color: var(--faint); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.ego-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ego-row.inactive .ego-name { color: var(--faint); font-weight: 500; }
+.ego-acc { width: 100%; height: 28px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; background: var(--sunken); color: var(--ink); font: inherit; font-size: 12.5px; transition: border-color .12s, background .12s; }
+.ego-acc::placeholder { color: var(--faint); }
+.ego-acc:hover { border-color: var(--line); }
+.ego-acc:focus { outline: none; border-color: var(--brand); background: var(--surface); }
+.ego-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ego-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+.ego-state::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ego-state.free { color: var(--approved); }
+.ego-state.busy { color: var(--working); }
+.ego-state.login { color: var(--asking); font-weight: 600; }
+.ego-state.off { color: var(--faint); }
+.ego-state.off::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }

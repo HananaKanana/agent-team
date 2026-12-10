@@ -88,7 +88,7 @@
 
 1. [ ] 两张卡改同一个目录，一张有人在做：另一张不派，卡片计时处写「等 T? 交」，同角色空闲 worker 的等待说明里写原因；那张提交后另一张照常派出
 2. [ ] leader `ateam show T?`（有提交的卡）：开头有 review 摘要，列出改了的文件、+/− 行数、「新文件」、不在任务路径里的文件标 ⚠
-3. [ ] leader 对进行中的卡 `ateam task edit T? --desc-file ... --accept ...`：成功，输出写明已通知 worker；worker 下一次 progress / wait / submit 收到「leader 修改了这张卡的描述、验收标准，以卡片最新内容为准」及新内容；看板卡片显示新描述，时间线「修改 · 已通知」；改进行中卡的 --role 或 --after 被拒
+3. [ ] leader 对进行中的卡 `ateam task edit T? --desc-file ... --accept ...`：成功，输出写明已通知 worker；worker 下一次 progress / wait / submit 收到「leader 修改了这张卡的描述、验收标准，以卡片最新内容为准」及新内容；看板卡片显示新描述，时间线「修改 · 已通知」；改进行中卡的 --role 被拒；改进行中卡的 --after 成功，worker 收到的补充说明里列出新依赖，没完成的依赖写明「先做不依赖的部分或 ateam ask」
 4. [ ] `ateam task add ... --paths a --paths b --after T1 --after T2`：路径是 a、b，依赖是 T1、T2；`--title x --title y` 报错「写了两遍」
 5. [ ] 新卡和一个暂停领取的需求里的卡路径重叠：「⚠ 路径重叠」里那张卡标「暂停领取中」，建议给暂停的卡加 --after 新卡，而不是反过来
 6. [ ] 某角色只剩暂停领取的卡时，该角色的 worker 计为空闲；超过「空闲申请下线时长」后直接下线，不叫 leader（开启「每个角色至少保留一个 worker」时，最后一个照旧向 leader 申请，leader 先问用户）；有需求还在拆卡（规划中）时照旧向 leader 申请
@@ -99,6 +99,8 @@
 11. [ ] 架构卡按需派：项目进行中、在已有页面或接口上加功能的需求，leader 不派架构卡，直接派开发卡，卡里写明照哪个同类功能做、改哪些文件；新项目，或要新建模块、接口、数据表且项目里没有同类功能时，才先派架构卡
 12. [ ] git 提交说明只有一行 `[T5] <一句话>`：worker 的总结以「## 做了什么」开头、下面是列表时，标题取列表第一项的第一句（去掉列表符号和加粗，最长 60 字）；完整总结只在卡的时间线里；总结里取不到内容时用卡的标题；演播卡 `demo save` 的提交是 `[T?] 操作记录：…`
 13. [ ] 界面设计卡：派一张 role 为 `ux`、路径 `docs/ui/J?-xxx` 的卡，领卡输出末尾有「## 界面设计（这张卡的做法）」（设计稿目录、9 条做法、README 模板）和「## 浏览器」一节，没有「不要打开浏览器」那句；ux worker 用浏览器看现状不被 hook 拒绝，前端 worker 用浏览器仍被拒绝。同一需求下的前端卡领卡时有「## 界面设计稿」，列出设计稿目录和状态，并贴出设计稿 README 表格里提到这张卡路径的行（带表头）；测试卡有「## 界面设计稿」和「验收时对照设计稿」一句。看板「worker」页和菜单栏「启动 worker」的角色列表里有「设计」
+14. [ ] 跨项目依赖：在项目 B 里 `ateam projects` 列出本机登记的项目名和目录（本项目标「本项目」）；`ateam task add ... --after A:T5` 成功（A 是另一个项目的名字），写错项目名或卡号时报错并提示 `ateam projects`；写 B 自己的名字 `B:T3` 存成本地依赖 T3；卡片显示「等 A:T5」（品牌色），详情「依赖」里是带「A:T5」的标签，悬停有对方卡的标题和状态
+15. [ ] 跨项目放行：A 的 T5 通过后约 20 秒内，B 里依赖 `A:T5` 的卡放行派出，时间线记「跨项目依赖 A:T5 … 已通过」，leader 收到 ext_dep_met 事件「A 的 T5「…」已通过，T? … 已放行」；依赖 `A:T5@pushed` 的卡在 T5 通过但未推送时显示「待推送 A:T5」、不派，A 推送后放行、事件写「已通过并推送」；对方的服务没开也能判断；`ateam projects rename 新名字` 后改名生效，提示更新别处的依赖写法
 
 ## 无 leader 模式
 
@@ -212,9 +214,9 @@
 11. [ ] 设置「测试用的浏览器」选 ego-browser：test worker 领到测试卡时输出有「## 浏览器：ego-browser」（写明先加载 ego-browser skill、没装就运行 `ego-browser skill` 命令、以卡号命名的 TaskSpace、测完 finish、没登录时 handOff 后 ateam ask），worker 只用 ego-browser；改回「平台自带」后新领的卡写「平台自带，不用 ego-browser」
 12. [ ] 选 ego-browser 但没装 ego lite：「待处理」出现自检「ego-browser」问题，提示打开 lite.ego.app 安装；装好后打开「待处理」该项消失；「安装」页「可选：测试浏览器」方式一显示已安装或给出 lite.ego.app 链接（新标签页打开）
 13. [ ] 演播按录的工具走：操作记录写「工具：ego-browser」的演播卡，即使设置是平台自带，演播输出也写 ego-browser；预演按设置选，录下的「工具：」随之变化
-14. [ ] ego profile 分配：在 ego lite 里新建 ateam1、ateam2、ateam3 三个 profile，设置选 ego-browser 后「测试用 profile」显示已启用 3 个（新建第 4 个后点「刷新」能读到）；两个 test worker 同时领测试卡，输出里 `taskSpace("<卡号>-ateamN", { profileId: ... })` 的 profile 不同，卡详情「ego profile」和时间线显示用的哪个
+14. [ ] ego profile 分配（老规则）：一个账号都没登记时，在 ego lite 里新建 ateam1、ateam2、ateam3 三个 profile，设置选 ego-browser 后「测试用 profile」表里这三行显示「空闲」、其余显示「不参与分配」，并提示暂按原规则使用 ateam 开头的 profile（新建第 4 个后点「刷新」能读到）；两个 test worker 同时领测试卡，输出里 `taskSpace("<卡号>-ateamN", { profileId: ... })` 的 profile 不同，卡详情「ego profile」和时间线显示用的哪个
 15. [ ] ego profile 释放与沿用：一张卡提交后它的 profile 能分给别的 worker；同一 worker 连续两张卡分到同一个 profile；打回重做时沿用原来的 profile 和空间；预演后演播沿用同一个 profile
-16. [ ] ego profile 全被占：4 个 test worker 同时做卡时第 4 个的输出用 `taskSpace("<卡号>")`，并提示可能与其他 worker 共用登录状态，卡详情显示「默认（测试用 profile 均被占用）」；ego 里没有 ateam 开头的 profile 时，测试卡输出与以前完全一致
+16. [ ] ego profile 全被占：4 个 test worker 同时做卡时第 4 个的输出用 `taskSpace("<卡号>")`，并提示可能与其他 worker 共用登录状态，卡详情显示「默认（测试用 profile 均被占用）」；没登记账号、ego 里也没有 ateam 开头的 profile 时，测试卡输出与以前完全一致
 17. [ ] 被测程序自动打开系统默认浏览器：test worker 领测试卡时，「## 浏览器」一节（ego-browser 和平台自带两种都有）写明不在 Safari 等系统默认浏览器里做任何操作、不用 AppleScript 确认或关掉它，把地址拿到指定的浏览器里打开；「自动打开」条目以终端日志为准、`ateam ask` 请用户确认；做一张会自动打开浏览器的测试卡，worker 全程不碰 Safari
 18. [ ] 非测试卡不用浏览器：frontend / backend worker 领到开发卡，输出末尾写明自查只做编译、构建、既有测试和代码审阅，不打开浏览器、不起服务做端到端；重新安装 hook 后，它运行 `chrome-agent.sh`、调 `/api/dsh-cdp` 或 `?cmd=`、运行 `ego-browser`、用 WorkBuddy 的浏览器工具都被拒绝，提示交给测试卡或 `ateam ask`；test worker 和演播卡照常使用；`cat`、`grep` 提到这些词不受影响；DeepSeek Harness 的 `ateam-hooks-3.json` 被换成 `ateam-hooks-4.json`，旧 hook 在「安装」页显示未安装
 19. [ ] 开发卡附开发规范：frontend / backend worker 新领、接手或重新领回开发卡时，输出末尾有「## 开发规范（这张卡必须遵守）」，分「动手前 / 写代码时 / 提交前」三段共 11 条（逐字读卡、先读再写并照同类功能的写法、先报方案、按职责拆文件、一小段一小段写、简单直接、不重复也不过度设计、只改任务要求的、易藏 bug 的地方、逐行看 diff、提交说明三样），前端卡多「前端」一段（分层、沿用设计系统、各种状态、布局、不要 AI 味的界面），后端卡多「后端」一段（分层、和已有接口一致、错误语义、接口兼容、校验放在边界、可安全重试），最后是「这些想法出现时停一下」；打回时只附一句提醒；test、product 卡没有这一节；worker 动手前在时间线上报了「方案：…」，提交说明里有文件清单和「发现但没做」
@@ -223,6 +225,11 @@
 22. [ ] 提交检查：设置页「提交检查命令」多行文本框，失焦保存；填 `exit 1` 后开发 worker `ateam submit` 被拒，输出有命令、退出码和输出末尾，时间线多一条「提交检查未通过」，代码没有提交；改成 `echo $ATEAM_CHANGED_FILES` 这类能通过的命令后提交成功，时间线有「提交检查通过：…（n 秒）」；测试、产品、架构卡和 `--no-changes` 提交不跑检查；超时设成 1 分钟、命令 `sleep 90` 时报超时；开发卡领卡输出里有「## 提交检查」列出命令
 23. [ ] 设计文档内容直接贴出：架构卡的设计文档按模板写好（第 5 节表格里有 `src/…` 和 `web/…` 两类文件、第 10 节分别写了后端卡和前端卡）后，同一需求里路径为 `src/` 的开发卡领卡输出「## 设计文档」下有「你负责的文件」只列 `src/…` 的行（带表头）、「拆卡建议里的这张卡」只有后端那条、「接口」「数据结构」整节；路径为 `web/` 的卡只看到 `web/…` 的行；文件清单里没有对应行时提示按卡的路径和描述做；设计文档不按模板写（没有编号小标题）时只给路径；打回重做时只给路径不重复贴
 24. [ ] 项目架构总览：项目里有 `docs/architecture.md` 时，开发卡和架构卡领卡输出有「## 项目架构」贴出全文（超过 6000 字只贴开头并提示看原文），打回时只有一句「按项目架构总览放」；没有这份文件时没有这一节；测试、产品卡没有；架构卡路径里带 `docs/architecture.md` 时做法第 7 条要求更新它（没有就写第一版），不带时要求把要更新的内容写进设计文档第 11 节
+25. [ ] profile 账号表：设置选 ego-browser 后「测试用 profile」是一张表（Profile / 账号名 / 状态），列出除默认 profile 外的全部 profile，说明里写明「仅保存账号名，不保存口令」；给 Profile 2 填 ceshi、Profile 3 填 admin 后回车保存，这两行显示「空闲」，其余（含 ateam 开头的）显示「不参与分配」；`~/.config/ateam/ego-profiles.json` 里只有账号名；另一个项目的看板打开设置，看到的是同一份登记；填非法字符（空格）提示只填账号名
+26. [ ] 按账号分配：`ateam task add ... --role test --account ceshi,admin` 的卡派出时，输出「## 浏览器」里有两个 TaskSpace（账号 ceshi、账号 admin 各一个，profileId 对应登记的 profile），并要求开工前核对头像；卡详情「测试账号」显示 ceshi、admin，「ego profile」显示「Profile 2 · ceshi」「Profile 3 · admin」；只写 `--account admin` 的第二张测试卡此时不派，卡片显示「等账号 admin」（悬停写被哪张卡占用），worker 的等待说明里写原因；第一张提交后第二张自动派出
+27. [ ] 跨项目占用：项目 A 的测试卡占着 Profile 3 时，项目 B 的 `--account admin` 测试卡不派、卡片显示「等账号 admin」，悬停写「被 A 的 T? 占用」；B 的设置表里 Profile 3 显示「A · T?」；A 的卡提交后约 20 秒内 B 的卡派出；A 的服务停掉后约 3 分钟占用记录失效
+28. [ ] 登录失效：worker 运行 `ateam login-needed --as test-1 --account admin "停在登录页"` 后，卡进入等待答复，提问以「【需要用户决定】」开头、写明在 ego lite 里切到哪个 profile 重新登录；leader 收到事件；设置表里那个 profile 显示「需要登录」和「已登录」按钮，此时别的 `--account admin` 卡不派；点「已登录」后该 profile 回到可分配，等它的 worker 自动收到「用户已重新登录」的答复并继续；分到两个 profile 却不带 `--account` 时提示指明账号
+29. [ ] 平台自带浏览器 + 测试账号：设置选「平台自带」时，带 `--account ceshi` 的测试卡输出「## 浏览器」里写明要用的测试账号，不分 profile、不等待
 
 
 ## 存储与自检

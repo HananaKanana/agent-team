@@ -100,8 +100,38 @@ export function findAgent(id) {
   return state.agents.find((a) => a.id === id);
 }
 
+// 跨项目依赖（platform:T99、platform:T99@pushed）的最新状态，服务巡检时读对方看板后设置：依赖 → { ok, status, title, pushed?, project, error? }
+export let extDeps = new Map();
+export const isExtDep = (id) => String(id).includes(':');
+export const externalDeps = () => extDeps;
+// 一个依赖满足了没有：本项目的卡要已通过；跨项目的按巡检结果
+export function depOk(id) {
+  if (isExtDep(id)) return !!extDeps.get(id)?.ok;
+  return state.tasks.find((t) => t.id === id)?.status === 'approved';
+}
+// 巡检结果交进来。刚满足的跨项目依赖：在等它的卡上记一笔，推一条事件给 leader（每张卡每个依赖只推一次，重启服务不重复）
+export function setExternalDeps(map) {
+  extDeps = map;
+  let dirty = false;
+  for (const t of state.tasks) {
+    if (!['pending', 'held'].includes(t.status)) continue;
+    for (const d of t.dependsOn) {
+      if (!isExtDep(d) || !map.get(d)?.ok || t.extMet?.includes(d)) continue;
+      (t.extMet ??= []).push(d);
+      const info = map.get(d);
+      const what = d.endsWith('@pushed') ? '已通过并推送' : '已通过';
+      const rest = t.dependsOn.filter((x) => !depOk(x));
+      addHistory(t, 'edited', 'system', `跨项目依赖 ${d}（${info.title ?? ''}）${what}`);
+      emit('ext_dep_met', { taskId: t.id, dep: d, text: `${info.project} 的 ${d.split(':')[1].replace('@pushed', '')}「${info.title ?? ''}」${what}，${t.id} ${t.title} ${rest.length ? `还在等 ${rest.join('、')}` : '已放行，可以派发'}` });
+      dirty = true;
+    }
+  }
+  if (dirty) changed();
+}
+
 export function checkDeps(dependsOn, selfId) {
   for (const dep of dependsOn) {
+    if (isExtDep(dep)) continue; // 跨项目依赖由服务先校验过（见 src/server/external.js）
     if (dep === selfId) throw new AteamError('INVALID', `任务 ${selfId} 不能依赖自己。请修改 --after。`);
     if (getTask(dep).status === 'cancelled') throw new AteamError('INVALID', `任务 ${dep} 已作废，不能依赖它。请修改 --after。`);
   }

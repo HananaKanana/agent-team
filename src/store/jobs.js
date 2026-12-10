@@ -2,7 +2,7 @@
 
 import { AteamError } from '../errors.js';
 import { changed, now, state } from './core.js';
-import { addHistory, checkDeps, cleanList, emit, findAgent, getJob, getTask, requireText } from './common.js';
+import { addHistory, checkDeps, cleanList, depOk, emit, findAgent, getJob, getTask, requireText } from './common.js';
 import { sameRole } from './dispatch.js';
 import { releaseAgentOf } from './review.js';
 import { closeRun, editDemo, isDemo } from './demo.js';
@@ -49,7 +49,7 @@ export function editJob(jobId, patch = {}) {
   return job;
 }
 
-export function addTask({ jobId, title, role, paths, description = '', acceptance = [], dependsOn = [], top = false } = {}) {
+export function addTask({ jobId, title, role, paths, description = '', acceptance = [], dependsOn = [], accounts = [], top = false } = {}) {
   const job = liveJob(jobId);
   if (job.demo) throw new AteamError('INVALID', `需求 ${job.id} 是演播需求，里面只能放演播卡。请用 ateam demo add --job ${job.id} ...`);
   title = requireText(title, '任务标题');
@@ -59,6 +59,7 @@ export function addTask({ jobId, title, role, paths, description = '', acceptanc
   acceptance = cleanList(acceptance, '验收标准');
   dependsOn = cleanList(dependsOn, '依赖（--after）');
   checkDeps(dependsOn, null);
+  accounts = cleanAccounts(accounts);
 
   state.seq.task += 1;
   const task = {
@@ -67,6 +68,7 @@ export function addTask({ jobId, title, role, paths, description = '', acceptanc
     status: 'pending', assignee: null, handoff: false, rejectCount: 0,
     commits: [], pendingDelivery: null, history: [],
   };
+  if (accounts.length) task.accounts = accounts;
   addHistory(task, 'created', 'lead', title);
   if (top) task.priority = Math.max(0, ...state.tasks.map((t) => t.priority ?? 0)) + 1;
   state.tasks.push(task);
@@ -76,17 +78,26 @@ export function addTask({ jobId, title, role, paths, description = '', acceptanc
   return task;
 }
 
+// 测试账号（--account ceshi,admin）：只记账号名，口令按项目约定，不进看板
+const ACCOUNT_RE = /^[\p{L}\p{N}_.@+-]{1,40}$/u;
+function cleanAccounts(list) {
+  const out = [...new Set(cleanList(list, '测试账号（--account）'))];
+  if (out.length > 5 || out.some((a) => !ACCOUNT_RE.test(a))) throw new AteamError('INVALID', '测试账号（--account）只写账号名，多个用逗号分隔（最多 5 个），例如 --account ceshi,admin；不要写口令。');
+  return out;
+}
+
 export function editTask(taskId, patch = {}) {
   const task = getTask(taskId);
   if (isDemo(task)) return editDemo(task, patch);
   // 已经有人拿着的卡（进行中、等答复、待 review）：也能改，卡片保持最新；改了什么自动作为补充说明发给拿着它的 worker。
-  // 角色和依赖这时改没有意义（已经派出去了），不让改
+  // 角色这时改没有意义（已经派出去了），不让改。依赖可以改：派发已经发生，改的是记录和下游的判断，
+  // 新加的依赖还没通过时补充说明里会写明，worker 据此决定先做哪部分、要不要先问
   const held = ['working', 'asking', 'submitted'].includes(task.status);
   if (!held && task.status !== 'pending' && task.status !== 'held') {
     throw new AteamError('BAD_STATE', `任务 ${task.id} 当前状态是 ${task.status}，已经结束，不能修改。需要补做就加新任务。`);
   }
-  if (held && (patch.role !== undefined || patch.dependsOn !== undefined)) {
-    throw new AteamError('BAD_STATE', `任务 ${task.id} 已经派给 ${task.assignee ?? 'worker'}（${task.status}），不能再改角色和依赖。只改标题、描述、验收标准、路径。`);
+  if (held && patch.role !== undefined) {
+    throw new AteamError('BAD_STATE', `任务 ${task.id} 已经派给 ${task.assignee ?? 'worker'}（${task.status}），不能再改角色。需要换角色就作废后重新加卡。`);
   }
   const changes = [];
   if (patch.title !== undefined) { task.title = requireText(patch.title, '任务标题'); changes.push('标题'); }
@@ -106,15 +117,26 @@ export function editTask(taskId, patch = {}) {
     const deps = cleanList(patch.dependsOn, '依赖（--after）');
     checkDeps(deps, task.id);
     task.dependsOn = deps;
+    delete task.extMet;
     changes.push('依赖');
   }
-  if (changes.length === 0) throw new AteamError('INVALID', '没有要修改的内容。请至少提供 --title、--role、--desc-file、--accept、--paths、--after 中的一项。');
+  if (patch.accounts !== undefined) {
+    const accounts = cleanAccounts(patch.accounts);
+    if (accounts.length) task.accounts = accounts; else delete task.accounts;
+    changes.push('测试账号');
+  }
+  if (changes.length === 0) throw new AteamError('INVALID', '没有要修改的内容。请至少提供 --title、--role、--desc-file、--accept、--paths、--after、--account 中的一项。');
   if (held) {
     const parts = [`leader 修改了这张卡的${changes.join('、')}，**以卡片最新内容为准**（和你之前看到的不一致时按下面的来）：`];
     if (patch.title !== undefined) parts.push(`标题：${task.title}`);
     if (patch.paths !== undefined) parts.push(`允许改动的路径：${task.paths.join('、')}`);
     if (patch.acceptance !== undefined) parts.push(`验收标准：\n${task.acceptance.map((a, i) => `${i + 1}. ${a}`).join('\n')}`);
     if (patch.description !== undefined) parts.push(`描述：\n${task.description || '（无）'}`);
+    if (patch.dependsOn !== undefined) {
+      const open = task.dependsOn.filter((d) => !depOk(d));
+      parts.push(`依赖：${task.dependsOn.length ? task.dependsOn.join('、') : '无'}${open.length ? `。其中 ${open.join('、')} 还没完成：依赖它的部分先不做或按约定的接口先写，做到必须等它的地方用 ateam ask 说明` : ''}`);
+    }
+    if (patch.accounts !== undefined) parts.push(`测试账号：${task.accounts?.join('、') ?? '不指定'}（下一次 ateam 输出里的「## 浏览器」一节会给出对应的 profile）`);
     const line = parts.join('\n\n');
     task.pendingNote = task.pendingNote ? `${task.pendingNote}\n\n${line}` : line;
   }

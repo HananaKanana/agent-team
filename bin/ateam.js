@@ -32,7 +32,7 @@ const DEFAULT_HOLD_SEC = 90;
 const BOOLEAN_FLAGS = new Set(['yes', 'user', 'follow', 'no-changes', 'all', 'user-approved', 'after-task', 'top', 'off', 'todo', 'demo', 'slow', 'stuck', 'lan', 'local', 'json', 'check', 'installer', 'remove']);
 const REPEATABLE_FLAGS = new Set(['accept']);
 // 本来就能写多个值（逗号分隔）的参数：写了几遍就合并，不悄悄只留最后一个
-const LIST_FLAGS = new Set(['paths', 'after']);
+const LIST_FLAGS = new Set(['paths', 'after', 'account']);
 
 const USAGE = `用法：ateam <命令> [参数]
 
@@ -51,6 +51,7 @@ worker
   ateam progress --as <ID> "<笔记>" [--expect <分钟>]
   ateam ack <回执号> --as <ID>（回执工具调用后收到的「# ateam 补充说明」）
   ateam tab-lost --as <ID>（自己的浏览器标签页没了，才需要；之后可以再开一次）
+  ateam login-needed --as <ID> [--account <账号>] "<看到的情况>"（ego profile 的头像对不上或停在登录页：标成需要用户登录并通知 leader）
   ateam ask --as <ID> "<问题>" [--user]（--user：需要用户本人决定的问题，如技术选型）
   ateam submit --as <ID> "<总结>" [--no-changes]
   ateam demo step --as <ID> 3/12 "<这一步做什么>" [--slow]
@@ -64,10 +65,12 @@ leader
   ateam job accept J1 [J2...]
   ateam job hold J1 ["<原因>"] [--off]（整个需求暂停 / 恢复领取，用户要求时用）
   ateam job cancel J1 ["<原因>"] [--user-approved]（作废整个需求，必须用户明确同意）
-  ateam task add --job J1 --role <角色> --paths a/,b/ [--after T1,T2] --title "..." [--desc-file t.md] [--accept "..."]... [--top]
+  ateam task add --job J1 --role <角色> --paths a/,b/ [--after T1,T2] [--account ceshi,admin] --title "..." [--desc-file t.md] [--accept "..."]... [--top]
+    --after 可写其他项目的卡：platform:T99（对方通过就放行）、platform:T99@pushed（对方通过并且已推送才放行）
+    --account：测试卡要用的测试账号（只写账号名），ego-browser 时每个账号各分一个登着它的 profile，凑齐才派
   ateam task top T3 [--off]
   ateam task hold T3 ["<原因>"] [--off]（暂停 / 恢复领取，用户要求时用）
-  ateam task edit T3 [--title "..."] [--role <角色>] [--desc-file f.md] [--accept "..."]... [--paths ...] [--after ...]
+  ateam task edit T3 [--title "..."] [--role <角色>] [--desc-file f.md] [--accept "..."]... [--paths ...] [--after ...] [--account ...]（--account "" 清除）
   ateam release T3
   ateam cancel T3 ["<原因>"]
   ateam reclaim T3 ["<原因>"]
@@ -89,6 +92,7 @@ leader
   ateam job show J1
   ateam show T3
   ateam report --job J1 --file report.md
+  ateam projects [rename <新项目名>]   本机登记的项目名和目录（跨项目依赖 --after <项目名>:T99 用）
   ateam sync [init [--name <名字>] [--remote origin] | off]   多人协作：看板同步到 git 远程的 ateam/<名字> 分支，看到同事的进度
 
 服务地址：ATEAM_URL 优先，否则用项目里 .ateam/port 记下的端口（serve 自动选的），都没有就是 http://127.0.0.1:7700。`;
@@ -641,6 +645,23 @@ const commands = {
       : `已就 ${task.id} 向 leader 提问。请运行 ateam wait --as ${as} 等待答复，不要猜。`;
   },
 
+  async 'login-needed'({ flags, positional }) {
+    const as = requireAs(flags);
+    const { task, profile } = await request('POST', '/api/login-needed', { as, account: flags.account ?? '', text: positional[0] ?? '' });
+    return `已把 ego profile「${profile.name}」${profile.account ? `（账号 ${profile.account}）` : ''}标成需要用户登录，并就 ${task.id} 通知 leader 转告用户。请运行 ateam wait --as ${as} 等待答复；收到后刷新页面、确认头像对得上再继续，不要自己登录或换 profile。`;
+  },
+
+  async projects({ positional }) {
+    if (positional[0] === 'rename') {
+      const name = requireArg(positional[1], '新项目名', 'ateam projects rename platform');
+      const r = await request('POST', '/api/projects/rename', { name });
+      return `已把项目 ${r.path} 的名字由 ${r.before} 改为 ${r.name}。其他项目里写着 ${r.before}:T.. 的依赖要改成 ${r.name}:T..（ateam task edit <编号> --after ...）。`;
+    }
+    const { self, projects } = await request('GET', '/api/projects');
+    const rows = projects.map((p) => `- ${p.name ?? '（未命名，运行一次 ateam serve 后登记）'}${p.name === self ? '（本项目）' : ''}：${p.path}`);
+    return [`本机登记的项目（跨项目依赖写成 <项目名>:<卡号>，如 ${projects.find((p) => p.name && p.name !== self)?.name ?? 'platform'}:T99 或 …:T99@pushed）：`, ...rows, '', '改本项目的名字：ateam projects rename <新名字>'].join('\n');
+  },
+
   async submit({ flags, positional }) {
     const as = requireAs(flags);
     const summary = requireArg(positional[0], '提交总结', `ateam submit --as ${as} "完成登录页，手工验证了表单校验"`);
@@ -695,11 +716,12 @@ const commands = {
       description: flags['desc-file'] ? readTextFile(flags['desc-file'], '--desc-file') : '',
       acceptance: flags.accept ?? [],
       dependsOn: flags.after ? splitList(flags.after) : [],
+      accounts: flags.account ? splitList(flags.account) : [],
       top: !!flags.top,
     };
     const { task, overlaps, owners } = await request('POST', '/api/tasks', body);
     const deps = task.dependsOn.length ? `，依赖 ${task.dependsOn.join('、')}` : '';
-    const top = task.priority ? '，优先' : '';
+    const top = `${task.priority ? '，优先' : ''}${task.accounts?.length ? `，测试账号 ${task.accounts.join('、')}` : ''}`;
     return `已添加任务 ${task.id}：${task.title}（角色 ${task.role}，路径 ${task.paths.join('、')}${deps}${top}，验收标准 ${task.acceptance.length} 条）${overlapWarning(task, overlaps)}${ownerWarning(owners)}${withStaffing(await staffing())}`;
   },
 
@@ -738,6 +760,7 @@ const commands = {
     if (flags.accept !== undefined) body.acceptance = flags.accept;
     if (flags.paths !== undefined) body.paths = splitList(flags.paths);
     if (flags.after !== undefined) body.dependsOn = splitList(flags.after);
+    if (flags.account !== undefined) body.accounts = splitList(flags.account);
     const { task, overlaps, owners } = await request('POST', '/api/tasks/edit', body);
     const next = task.status === 'held' ? `\n\n下一步：ateam release ${task.id}` : '';
     const told = ['working', 'asking', 'submitted'].includes(task.status) ? `${task.assignee ?? 'worker'} 正拿着这张卡：改动已作为补充说明发给它（当前操作结束或下一次调用 ateam 时收到，提交前一定会看到），不用再 ateam note。` : '';

@@ -2,7 +2,7 @@
 
 import { changed, now, state } from './core.js';
 import { config } from './settings.js';
-import { addHistory, emit } from './common.js';
+import { addHistory, depOk as extOk, emit } from './common.js';
 import { onlineOfRole } from './workers.js';
 import { sameRole } from './dispatch.js';
 import { critiqueQueue, isCritic } from './critique.js';
@@ -55,7 +55,7 @@ export function staffingNeeds() {
   const heldJobs = new Set(state.jobs.filter((j) => j.onHold).map((j) => j.id));
   const byRole = new Map();
   for (const t of state.tasks) {
-    if (t.status !== 'pending' || t.onHold || heldJobs.has(t.jobId) || !t.dependsOn.every((d) => approved.has(d))) continue;
+    if (t.status !== 'pending' || t.onHold || heldJobs.has(t.jobId) || !t.dependsOn.every((d) => approved.has(d) || extOk(d))) continue;
     if (onlineRoles.has(t.role.trim().toLowerCase())) continue;
     if (!byRole.has(t.role)) byRole.set(t.role, []);
     byRole.get(t.role).push(t.id);
@@ -116,7 +116,7 @@ export function checkIdle({ leaderAway = false } = {}) {
     const busy = isCritic(agent)
       ? critiqueQueue().length > 0
       : agent.currentTask || state.tasks.some((t) => t.status === 'pending' && !t.onHold && !heldJobs.has(t.jobId)
-        && t.dependsOn.every((d) => approved.has(d)) && sameRole(t.role, agent.role));
+        && t.dependsOn.every((d) => approved.has(d) || extOk(d)) && sameRole(t.role, agent.role));
     if (busy) {
       if (agent.idleSince || agent.leaveAsked) {
         delete agent.idleSince;

@@ -306,3 +306,5 @@ html.prompter-native .prompter-strip .head .tools button.pz.on { color: #fff; bo
 .assign-menu .sep { height: 1px; margin: 6px 0; background: var(--line-soft); }
 .assign-picker .av.none { width: 24px; height: 24px; }
 
+/* 卡片上「等其他项目的卡」：用品牌色和普通的「等依赖」区分开 */
+.card .since.ext-dep { color: var(--brand-ink); font-weight: 500; }

@@ -156,7 +156,11 @@ ateam hook install --platform workbuddy   # WorkBuddy
 
 - **平台自带**（默认）：WorkBuddy 用它自带的 Chrome 插件，不用另外装。DeepSeek Harness 再装一份浏览器说明书 [browser-cdp-setup](skills/browser-cdp-setup/SKILL.md)（`ln -s ~/code/agent-team/skills/browser-cdp-setup ~/.agents/skills/browser-cdp-setup`），按它第 2 节配好 DeepSeek Harness 插件；看板「帮助 → 安装」最下面有「写入配置」按钮（ateam 替你改 DeepSeek Harness 配置，改完重启 DeepSeek Harness）。测试专用的 Chrome 由 worker 自己打开，第一次它会请你在那个窗口里把要测的网站登录一次。
 - **ego-browser**：打开 <https://lite.ego.app> 下载安装 ego lite，安装时会自动把 skill 链接到各 agent 平台，DeepSeek Harness 和 WorkBuddy 都能用；被测网站在 ego lite 里登录一次。
-  - 多个 test worker 并行测试、被测项目会「新登录作废旧会话」时，在 ego lite 里新建几个名称以 `ateam` 开头的 profile（如 ateam1、ateam2）。ateam 自动读到并启用（设置页「测试用 profile」显示读到的列表，新建后点「刷新」），派卡、开始预演或演播时给每个 worker 分一个独占的 profile，各自登录、互不挤下线；优先沿用该 worker 或该卡上次用的 profile，卡提交、作废、收回或 worker 离线后释放，全被占用时用默认 profile 并在任务说明里提示。ego 没有新建 profile 的接口，只能在 ego lite 里手动建。
+  - 多个 test worker 并行测试、被测项目会「新登录作废旧会话」时，在 ego lite 里多建几个 profile，各自登录一个测试账号，再到设置页「测试用 profile」里给每个 profile 填上它登录的**账号名**（只填账号名，不存口令；这张表本机所有项目共用）。ateam 只分配登记过账号的 profile，没登记的（包括你自己用的默认 profile）一律不碰；一个都没登记时沿用老规则，用名称以 `ateam` 开头的 profile。
+    - 测试卡用 `--account ceshi,admin` 写要用的账号：派卡时每个账号各分一个登着它的空闲 profile，凑齐了才派；被占用时卡上显示「等账号 admin」，空出来自动派。没写账号的卡分任意一个空闲的。
+    - 占用记录本机所有项目共用：platform 的 T260 占着 Profile 3 时，ai-studio 的卡不会再分到它。表里能看到每个 profile 被哪个项目的哪张卡占用；卡提交、作废、收回或 worker 离线后释放。
+    - 登录会过期：worker 领卡后先核对右上角头像，对不上或停在登录页就运行 `ateam login-needed`，这个 profile 标成「需要登录」、不再分配，leader 收到提问转告你。你在 ego lite 里重新登录后，到表里点「已登录」，等它的 worker 自动收到答复继续。
+    - ego 没有新建 profile 的接口，只能在 ego lite 里手动建，建好后点「刷新」。
 
 被测程序自己打开了系统默认浏览器（比如用 `open` 打开 Safari）时，worker 不在那个浏览器里操作，也不去关它：把地址拿到指定的浏览器里继续测；「会自动打开浏览器」这类条目以终端日志为准，需要时 worker 会请你看一眼，标签页由你关。
 
@@ -256,6 +260,17 @@ leader 按「产品 → 架构 / 设计 → 开发 → 测试」给每个需求�
 
 产品卡写的文档（如 `docs/product/J5-登录.md`）通过后，leader 按文档修正开发卡的描述和验收标准，开发卡 `--after` 产品卡。
 
+
+### 跨项目依赖
+
+一张卡要等本机另一个项目的卡，用 `--after <项目名>:<卡号>`：
+
+- `--after platform:T99`：对方的卡**通过**就放行。适合要用对方新代码的开发卡。
+- `--after platform:T99@pushed`：对方的卡通过**并且提交已推送到远程**才放行。推送即部署的项目，测试卡要等上线后才能测，用这个。
+
+项目名是本机登记的「项目名 → 目录」，每个项目运行过 `ateam serve` 就会登记，默认取目录名（重名时加 -2）。`ateam projects` 查看，`ateam projects rename <新名字>` 改本项目的名字。ateam 直接读对方项目的看板文件，对方的服务没开也能判断。
+
+等待中的卡上写「等 platform:T99」（等推送时写「待推送 platform:T99」），详情里能看到对方卡的标题和状态。放行时卡的时间线记一笔，并推一条事件给 leader：「platform 的 T99「…」已通过并推送，T261 … 已放行」。
 ### 架构设计
 
 - **按需派**：项目进行中、需求落在现有结构里（在已有页面、接口、模块上加功能，照着同类功能就能写）的，leader 跳过架构卡，直接派开发卡，在卡里写明照哪个同类功能做。
@@ -563,6 +578,9 @@ ateam reclaim T3         # 原窗口没了：立即收回任务，交给同角�
 ateam task hold T3 "原因"   # 暂停领取（ateam job hold J2 整个需求；--off 恢复）
 ateam task top T5        # 设为优先：同角色的 worker 下一个先领它（--off 取消）
 ateam task edit T3 --role backend      # 改任务的角色（待领取或已挂起的任务）
+ateam task edit T3 --after T1,platform:T99@pushed   # 改依赖（卡已被领走也能改，会通知拿着它的 worker）
+ateam task edit T8 --account ceshi,admin   # 测试卡要用的测试账号（ego-browser 时各分一个对应的 profile）
+ateam projects      # 本机登记的项目名和目录（跨项目依赖用）；ateam projects rename platform 改本项目的名字
 ateam job edit J1 --desc-file job.md   # 改需求的说明（或 --title 改标题）
 ateam job accept J1 J2   # 验收通过（看板上点「验收通过」也一样）
 ateam jobs --grep 公告    # 翻看已验收的历史需求（--all 包括没验收的）；ateam job show J13 看单个需求

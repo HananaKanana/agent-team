@@ -10,8 +10,9 @@ import { createStore } from './store.js';
 import { dataDir, initContext, leaseMs, setHttpServer, setLanUrls, setPort, setStore, store } from './server/context.js';
 import { handle } from './server/http.js';
 import { lanAddresses } from './server/install-info.js';
-import { onChange, pushAll, pushTimer, streams, sweepTick } from './server/live.js';
-import { checkRotate, recheck, refreshEgoProfiles, rotateSpawn } from './server/agents.js';
+import { onChange, pushAll, pushTimer, streams, sweepTick, wakeSoon } from './server/live.js';
+import { checkExternal } from './server/external.js';
+import { checkRotate, egoSource, publishEgo, recheck, refreshEgoProfiles, rotateSpawn } from './server/agents.js';
 import { checkUpdate, stopServer, UPDATE_EVERY } from './server/update.js';
 import { checkPush } from './server/push.js';
 import { loadUsageHistory, snapshotTokens, usageReport } from './server/usage.js';
@@ -29,6 +30,8 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   loadSyncConfig();
 
   setStore(createStore({ state: loadState(dataDir) ?? undefined, leaseMs, idleMs: idleMin * 60 * 1000, onChange, onRotate: rotateSpawn }));
+  // ego 测试用 profile 的分配要看整机共享的账号登记和别的项目的占用
+  store.setEgoSource(egoSource);
   // 启动时按当前版本的文件布局写一遍（新加的拆分方式马上生效，不用等第一次状态变化；内容没变的文件不会重写）
   saveState(dataDir, store.state);
 
@@ -46,8 +49,17 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   // 租约在「设置」里可以改小，扫描间隔按最短 1 分钟的租约算
   const sweepTimer = setInterval(sweepTick, Math.min(20000, leaseMs / 3));
   sweepTimer.unref();
+  // 跨项目：写本项目占着的 ego profile、刷新跨项目依赖。有卡在等别的项目（依赖、profile）时唤醒挂着的 worker 重新看一遍
+  const crossTimer = setInterval(() => {
+    publishEgo();
+    checkExternal().catch(() => {}).finally(() => {
+      if (store.state.tasks.some((t) => t.status === 'pending' && (t.accounts?.length || t.dependsOn.some((d) => d.includes(':'))))) wakeSoon();
+    });
+  }, 20000);
+  crossTimer.unref();
   server.on('close', () => {
     clearInterval(sweepTimer);
+    clearInterval(crossTimer);
     clearInterval(streamTimer);
     clearTimeout(pushTimer);
     for (const res of streams) res.end();
@@ -81,6 +93,7 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
   if (lan) server.ateamLan = lanAddresses().map((ip) => `http://${ip}:${port}`);
   setLanUrls(server.ateamLan ?? []);
   recheck().catch(() => {});
+  checkExternal().catch(() => {});
   if (store.config().testBrowser === 'ego') refreshEgoProfiles().catch(() => {});
   // 菜单栏程序的项目列表
   rememberProject(root);

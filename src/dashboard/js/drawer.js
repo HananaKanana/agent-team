@@ -3,13 +3,24 @@
 import { prefs } from './prefs.js';
 import { data, DEMO_STATUS, HISTORY, LANE_LABEL, view } from './state.js';
 import {
-  agentLabel, avatar, dur, el, fill, fmtTime, icon, laneOf, post, renderMarkdown, roleStyle, spent
+  agentLabel, avatar, depDone, dur, el, fill, fmtTime, icon, isExtDep, laneOf, post, renderMarkdown, roleStyle, spent
 } from './util.js';
 import { pendingCancel, stopPrompt } from './workers.js';
 import { promptBlock, promptBox } from './helper.js';
 import { platformLabel, spawnButton, spawnMessage, spawnState } from './spawn.js';
 import { demoDrawerBody, isDemoTask, modeWord, rehearsalTag, tokenFact } from './demo.js';
 import { openDecide } from './dialogs.js';
+
+// 依赖：已满足的带勾；其他项目的卡写出项目名、标题和放行条件（通过 / 通过并推送）
+function depChip(d) {
+  const ok = depDone(d);
+  if (!isExtDep(d)) return el('span', { class: `dep-chip${ok ? ' ok' : ''}` }, ok ? icon('tick') : null, d);
+  const x = data.extDeps?.[d];
+  const pushed = d.endsWith('@pushed');
+  const state = x?.error ?? (ok ? (pushed ? '已通过并推送' : '已通过') : x?.status === 'approved' ? '已通过，等待推送' : '未通过');
+  return el('span', { class: `dep-chip ext${ok ? ' ok' : ''}`, title: `${x?.title ? `「${x.title}」` : ''}${state}${pushed ? '（通过并推送后放行）' : '（通过后放行）'}` },
+    ok ? icon('tick') : null, d.replace('@pushed', ''), pushed ? el('em', null, '需推送') : null);
+}
 import { poll, render, saveView } from './app.js';
 
 // 抽屉是否展开到大半屏；记在显示偏好里，下次打开保持
@@ -41,8 +52,10 @@ export function renderDrawer(fresh) {
     fact('角色', el('span', { class: 'tag role', style: roleStyle(t.role) }, t.role)),
     fact('处理人', t.assignee ? el('span', { class: 'who' }, avatar(t.assignee, t.role), agentLabel(t.assignee)) : '未领取'),
     // ego-browser 测试用 profile：分到的 profile，或全被占用时共用默认 profile
-    t.egoProfile || t.egoShared ? fact('ego profile', t.egoShared ? '默认（测试用 profile 均被占用）' : t.egoProfile.name) : null,
-    fact('依赖', t.dependsOn.length ? t.dependsOn.join('、') : '无'),
+    t.accounts?.length ? fact('测试账号', t.accounts.map((a) => el('span', { class: 'acct-tag' }, a))) : null,
+    t.egoProfile || t.egoShared ? fact('ego profile', t.egoShared ? '默认（测试用 profile 均被占用）'
+      : [t.egoProfile, ...(t.egoMore || [])].map((p) => el('span', { class: 'acct-tag plain' }, p.account ? `${p.name} · ${p.account}` : p.name))) : null,
+    fact('依赖', t.dependsOn.length ? t.dependsOn.map((d) => depChip(d)) : '无'),
     fact('打回', `${t.rejectCount} 次`),
     fact('创建', t.history[0] ? fmtTime(t.history[0].ts) : '—'),
     t.status === 'approved' && spent(t) != null ? fact('总耗时', dur(spent(t))) : null,

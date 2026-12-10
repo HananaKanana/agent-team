@@ -89,18 +89,39 @@ const SINCE = {
   held: [['rejected', 'handoff', 'released', 'created']],
 };
 const LANE_TIME_TIP = { pending: '排队时长', working: '处理时长', rework: '返工时长', asking: '等待答复时长', submitted: '等待 review 时长', held: '挂起时长' };
+export const isExtDep = (id) => String(id).includes(':');
+// 依赖满足了没有：本项目的卡看状态，其他项目的卡看服务巡检的结果
+export function depDone(id) {
+  return isExtDep(id) ? !!data.extDeps?.[id]?.ok : data.state.tasks.find((x) => x.id === id)?.status === 'approved';
+}
+const STATUS_TEXT = { pending: '待领取', working: '进行中', asking: '等待答复', submitted: '待 review', held: '已挂起', cancelled: '已作废', unknown: '读取中' };
 export function laneTime(t, lane) {
   if (lane === 'approved') {
     const ms = spent(t);
     return ms == null ? null : el('span', { class: 'since', title: '总耗时' }, icon('clock'), dur(ms));
   }
   // 依赖的卡已作废：永远等不到，标红让人去改依赖（正常流程不会出现，老数据才有）
-  const deadDeps = t.status === 'pending' || t.status === 'held' ? t.dependsOn.filter((id) => data.state.tasks.find((x) => x.id === id)?.status === 'cancelled') : [];
+  const deadDeps = t.status === 'pending' || t.status === 'held' ? t.dependsOn.filter((id) => (isExtDep(id) ? data.extDeps?.[id]?.status : data.state.tasks.find((x) => x.id === id)?.status) === 'cancelled') : [];
   if (deadDeps.length) {
     return el('span', { class: 'since dead-dep', title: `依赖的 ${deadDeps.join('、')} 已作废，该任务的依赖无法满足，不会被派发。请由 leader 执行 ateam task edit ${t.id} --after ... 移除该依赖` }, icon('clock'), `依赖 ${deadDeps.join('、')} 已作废`);
   }
-  if (lane === 'pending' && t.dependsOn.some((id) => data.state.tasks.find((x) => x.id === id)?.status !== 'approved')) {
-    return el('span', { class: 'since', title: `等待依赖任务通过：${t.dependsOn.join('、')}` }, icon('clock'), '等依赖');
+  if (lane === 'pending') {
+    const open = t.dependsOn.filter((id) => !depDone(id));
+    // 只剩其他项目的卡没满足：直接写出是哪张，跨项目的在看板上看不到
+    if (open.length && open.every(isExtDep)) {
+      const d = open[0];
+      const x = data.extDeps?.[d];
+      const ref = d.replace('@pushed', '');
+      const waitPush = d.endsWith('@pushed') && x?.status === 'approved';
+      const tip = open.map((id) => { const e = data.extDeps?.[id]; return `${id.replace('@pushed', '')}${e?.title ? `「${e.title}」` : ''}：${e?.error ?? (e?.status === 'approved' ? (id.endsWith('@pushed') ? '已通过，等待推送' : '已通过') : STATUS_TEXT[e?.status] ?? '读取中')}`; }).join('\n');
+      return el('span', { class: 'since ext-dep', title: `等待其他项目的任务${d.endsWith('@pushed') ? '通过并推送' : '通过'}：\n${tip}` }, icon('clock'), `${waitPush ? '待推送' : '等'} ${ref}${open.length > 1 ? ` 等 ${open.length} 项` : ''}`);
+    }
+    if (open.length) return el('span', { class: 'since', title: `等待依赖任务通过：${t.dependsOn.join('、')}` }, icon('clock'), '等依赖');
+  }
+  const acc = lane === 'pending' && data.accountWait?.[t.id];
+  if (acc) {
+    const tip = acc.by.map((b) => `${b.name}：${b.login ? '需要用户重新登录' : `被${b.project ? ` ${b.project} 的` : ''} ${b.task ?? ''} 占用`}`).join('\n');
+    return el('span', { class: 'since', title: `登录账号 ${acc.account} 的 profile 均不可用，空出后再派发：\n${tip}` }, icon('clock'), `等账号 ${acc.account}`);
   }
   const clash = lane === 'pending' && data.clash?.[t.id];
   if (clash) {

@@ -2,17 +2,18 @@
 
 import { changed, onRotate, state } from './core.js';
 import { config } from './settings.js';
-import { addHistory, emit, findAgent, getTask, markWorkerRead } from './common.js';
+import { addHistory, depOk, emit, extDeps, findAgent, getTask, isExtDep, markWorkerRead } from './common.js';
 import { pathsOverlap, peerId, peerTasks } from './paths.js';
 import { onHold } from './jobs.js';
 import { cancelMessage, finishDismiss, takeCancelNotice, touch } from './workers.js';
 import { takeNote } from './notes.js';
 import { park } from './no-leader.js';
 import { critiqueQueue, critiqueView, isCritic } from './critique.js';
+import { accountBlock } from './hooks.js';
 import { claimDemo, demoFrozen, demoNext, isDemo } from './demo.js';
 
 function depsMet(task) {
-  return task.dependsOn.every((id) => state.tasks.find((t) => t.id === id)?.status === 'approved');
+  return task.dependsOn.every(depOk);
 }
 
 export function sameRole(a, b) {
@@ -162,7 +163,7 @@ function candidatesFor(agent, also = null) {
   const parked = state.tasks.filter((t) => t.parked || t === also);
   return state.tasks
     .filter((t) => t.status === 'pending' && !onHold(t) && sameRole(t.role, agent.role) && depsMet(t) && (!t.assignTo || mine(t))
-      && !reserved(t) && !parked.some((p) => pathsOverlap(p.paths, t.paths)) && !clashWith(t, agent.id))
+      && !reserved(t) && !parked.some((p) => pathsOverlap(p.paths, t.paths)) && !clashWith(t, agent.id) && !accountBlock(t, agent.id))
     .sort((a, b) => (own(b) - own(a)) || (mine(b) - mine(a)) || dispatchOrder(a, b));
 }
 
@@ -179,6 +180,16 @@ function clashWith(task, agentId = null) {
 }
 // 看板用：待领取、依赖已满足、但被别人正在改的卡挡住的卡 → 挡着它的卡。
 // unpushedOnly：只列被同事「已通过、未推送」的卡挡住的
+// 看板用：待领取、依赖已满足、但要的测试账号凑不齐空闲 profile 的卡 → { account, by }
+export function accountWaits() {
+  const out = {};
+  for (const t of state.tasks) {
+    if (t.status !== 'pending' || !t.accounts?.length || !depsMet(t)) continue;
+    const a = accountBlock(t);
+    if (a) out[t.id] = a;
+  }
+  return out;
+}
 export function clashes(unpushedOnly = false) {
   const out = {};
   for (const t of state.tasks) {
@@ -201,15 +212,16 @@ export function waitingInfo(agentId) {
     .filter((t) => t.status === 'pending' && sameRole(t.role, agent.role) && !depsMet(t))
     .map((t) => ({
       id: t.id, title: t.title,
-      waitingFor: t.dependsOn
-        .map((id) => state.tasks.find((x) => x.id === id))
-        .filter((d) => d && d.status !== 'approved')
-        .map((d) => ({ id: d.id, status: d.status })),
+      waitingFor: t.dependsOn.filter((id) => !depOk(id)).map((id) => (isExtDep(id)
+        ? { id, status: extDeps.get(id)?.status ?? 'unknown', ext: true, pushed: id.endsWith('@pushed') }
+        : { id, status: state.tasks.find((x) => x.id === id)?.status ?? 'unknown' })),
     }));
   for (const t of state.tasks) {
     if (t.status !== 'pending' || !sameRole(t.role, agent.role) || !depsMet(t)) continue;
     const c = clashWith(t, agent.id);
-    if (c) blocked.push({ id: t.id, title: t.title, clash: { id: c.id, assignee: c.assignee, unpushed: !!c.unpushed, peer: c.peer ?? null } });
+    if (c) { blocked.push({ id: t.id, title: t.title, clash: { id: c.id, assignee: c.assignee, unpushed: !!c.unpushed, peer: c.peer ?? null } }); continue; }
+    const a = accountBlock(t, agent.id);
+    if (a) blocked.push({ id: t.id, title: t.title, account: a });
   }
   const f = demoFrozen();
   return { blocked, leaveAsked: !!agent.leaveAsked, critic: isCritic(agent), frozen: f ? { taskId: f.id, title: f.title } : null };

@@ -85,7 +85,7 @@ export function rolesNeedingWorkers() {
   const heldJobs = new Set(data.state.jobs.filter((j) => j.onHold).map((j) => j.id));
   const byRole = new Map();
   for (const t of tasks) {
-    if (t.status !== 'pending' || t.onHold || heldJobs.has(t.jobId) || !t.dependsOn.every((d) => approved.has(d))) continue;
+    if (t.status !== 'pending' || t.onHold || heldJobs.has(t.jobId) || !t.dependsOn.every((d) => approved.has(d) || !!data.extDeps?.[d]?.ok)) continue;
     if (onlineRoles.has(t.role.trim().toLowerCase())) continue;
     if (!byRole.has(t.role)) byRole.set(t.role, []);
     byRole.get(t.role).push(t);

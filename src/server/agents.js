@@ -9,6 +9,7 @@ import { layout, root, store } from './context.js';
 import { installInfo } from './install-info.js';
 import { pushSoon } from './live.js';
 import { usageReport } from './usage.js';
+import { foreignHeld, loginFlags, profileAccounts, publishHeld } from '../ego-share.js';
 
 export const spawnTimes = []; // 最近启动 worker 的时间，算上还没加入的
 export let doctor = null; // 自检结果：启动后在后台跑一次，看板打开「待处理」、点「修复」时重跑
@@ -16,7 +17,8 @@ export async function recheck() {
   doctor = await runDoctor({ root, install: installInfo(), multi: layout.mode === 'multi', testBrowser: store.config().testBrowser });
   pushSoon();
 }
-// ego-browser 测试用 profile：名称以 ateam 开头的（不含默认 profile）自动启用。ego 没有新建 profile 的接口，
+// ego-browser 的 profile 列表（不含默认 profile，那是用户自己用的）。只有在看板「设置」里登记了账号的才分给 worker；
+// 一个都没登记时沿用老规则：名称以 ateam 开头的自动启用。ego 没有新建 profile 的接口，
 // 用户在 ego lite 里新建，看板「刷新」或过 5 分钟后重新读取。只在「测试用的浏览器」选了 ego-browser 时读
 const EGO_PROFILE_TTL = 5 * 60 * 1000;
 export let egoProfiles = { list: [], at: 0, error: null };
@@ -41,7 +43,7 @@ export function refreshEgoProfiles() {
         const line = `${stdout}\n${stderr}`.split('\n').find((l) => l.startsWith('ATEAM_PROFILES '));
         if (!line) throw new Error('ego-browser 没有返回 profile 列表');
         const all = JSON.parse(line.slice('ATEAM_PROFILES '.length));
-        const list = all.filter((p) => p && !p.isDefault && /^ateam/i.test(String(p.name ?? '')))
+        const list = all.filter((p) => p && !p.isDefault && p.id != null)
           .map((p) => ({ id: String(p.id), name: String(p.name) }))
           .sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true }));
         egoProfiles = { list, at: Date.now(), error: null };
@@ -54,10 +56,49 @@ export function refreshEgoProfiles() {
   }).finally(() => { egoLoading = null; pushSoon(); });
   return egoLoading;
 }
-export function egoProfileList() {
+function egoRaw() {
   if (store.config().testBrowser !== 'ego') return [];
   if (Date.now() - egoProfiles.at > EGO_PROFILE_TTL) refreshEgoProfiles().catch(() => {});
   return egoProfiles.list;
+}
+// 分配用：all 是登记过账号的 profile（老规则下是 ateam 开头的），login 标着需要用户登录；list 是其中现在能分的
+export function egoSource() {
+  const raw = egoRaw();
+  const accounts = profileAccounts();
+  const login = loginFlags();
+  const registered = raw.filter((p) => accounts[p.id]);
+  const all = registered.length
+    ? registered.map((p) => ({ ...p, account: accounts[p.id], ...(login[p.id] ? { login: true } : {}) }))
+    : raw.filter((p) => /^ateam/i.test(p.name)).map((p) => ({ ...p, account: null }));
+  return { all, list: all.filter((p) => !p.login), foreign: foreignHeld(root) };
+}
+export function egoProfileList() {
+  return egoSource().list;
+}
+// 看板「设置 → 测试用 profile」：每个 profile 的账号、是否需要登录、被谁占着（本项目或别的项目）
+export function egoView() {
+  if (store.config().testBrowser !== 'ego') return null;
+  const raw = egoRaw();
+  const accounts = profileAccounts();
+  const login = loginFlags();
+  const foreign = foreignHeld(root);
+  const mine = new Map(store.heldEgoProfiles().map((h) => [h.id, h]));
+  const legacy = !raw.some((p) => accounts[p.id]);
+  const rows = raw.map((p) => {
+    const h = mine.get(p.id) ?? foreign.get(p.id);
+    return {
+      id: p.id, name: p.name, account: accounts[p.id] ?? '',
+      active: legacy ? /^ateam/i.test(p.name) : !!accounts[p.id],
+      ...(login[p.id] ? { login: login[p.id] } : {}),
+      ...(h ? { holder: { project: h.project ?? null, task: h.task, agent: h.agent } } : {}),
+    };
+  });
+  return { ...egoProfiles, list: rows, legacy };
+}
+// 本项目占着的 profile 写进整机共享的记录（内容没变时每分钟心跳一次）
+export function publishEgo() {
+  if (store.config().testBrowser !== 'ego') return publishHeld(root, []);
+  publishHeld(root, store.heldEgoProfiles());
 }
 
 // 这个角色在哪个平台启动：设置里「改用 Claude Code」的角色走 claude，其余走默认平台
@@ -120,7 +161,7 @@ export function rotateSpawn(role, oldId, ctx) {
   const approved = new Set(st.tasks.filter((t) => t.status === 'approved').map((t) => t.id));
   const heldJobs = new Set(st.jobs.filter((j) => j.onHold).map((j) => j.id));
   const same = (x) => x.trim().toLowerCase() === role.trim().toLowerCase();
-  const waiting = st.tasks.some((t) => t.status === 'pending' && same(t.role) && !t.onHold && !heldJobs.has(t.jobId) && t.dependsOn.every((d) => approved.has(d)));
+  const waiting = st.tasks.some((t) => t.status === 'pending' && same(t.role) && !t.onHold && !heldJobs.has(t.jobId) && t.dependsOn.every((d) => approved.has(d) || store.depOk(d)));
   console.log(`${oldId} 上下文约 ${ctx} 万 token，已下线换新会话${waiting ? `，正在启动新的 ${role} worker` : `；${role} 暂时没有能领的卡，不启动新 worker`}`);
   if (!waiting) return;
   spawnTimes.push(Date.now());

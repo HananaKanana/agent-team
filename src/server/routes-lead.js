@@ -9,6 +9,9 @@ import { finishWaiter, waiters } from './live.js';
 import { approvedRules, countsChange, knownRoles, readRules } from './rules.js';
 import { spawnOptions, spawnTimes } from './agents.js';
 import { ownersFor } from './owners.js';
+import { checkExternal, normalizeDeps } from './external.js';
+
+const isExtDep = (d) => String(d).includes(':');
 
 const SPAWN_JOIN_MS = 2 * 60 * 1000;
 
@@ -25,8 +28,9 @@ export const leadRoutes = {
   'POST /api/tasks': (b) => {
     const task = store.addTask({
       jobId: b.jobId, title: b.title, role: b.role, paths: b.paths,
-      description: b.description, acceptance: b.acceptance, dependsOn: b.dependsOn, top: !!b.top,
+      description: b.description, acceptance: b.acceptance, dependsOn: normalizeDeps(b.dependsOn), accounts: b.accounts, top: !!b.top,
     });
+    if (task.dependsOn.some(isExtDep)) checkExternal().catch(() => {});
     return { task, overlaps: store.overlapsFor(task), owners: ownersFor(task.paths) };
   },
   'POST /api/critique': (b) => ({ tasks: store.submitCritique(b.as, b.ids, b.verdict, b.text, b.because, b.basis) }),
@@ -66,7 +70,9 @@ export const leadRoutes = {
   'POST /api/tasks/priority': (b) => ({ task: store.setPriority(requireId(b), !!b.top) }),
   'POST /api/tasks/edit': (b) => {
     const { id, ...patch } = b;
+    if (patch.dependsOn !== undefined) patch.dependsOn = normalizeDeps(patch.dependsOn);
     const task = store.editTask(requireId({ id }), patch);
+    if (task.dependsOn.some(isExtDep)) checkExternal().catch(() => {});
     // 只在改了路径或依赖时提醒
     return { task, overlaps: patch.paths !== undefined || patch.dependsOn !== undefined ? store.overlapsFor(task) : [], owners: patch.paths !== undefined ? ownersFor(task.paths) : [] };
   },

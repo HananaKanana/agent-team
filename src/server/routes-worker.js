@@ -5,6 +5,8 @@ import { commitPaths, commitTitle, pendingFiles } from '../git.js';
 import { root, store } from './context.js';
 import { serial } from './http.js';
 import { waiters, waitRenewAt } from './live.js';
+import { markLogin } from '../ego-share.js';
+import { projectName } from '../install.js';
 
 const WAIT_RENEW_GAP_MS = 2000;
 
@@ -25,6 +27,12 @@ export const workerRoutes = {
   'POST /api/ack': (b) => store.ackNote(b.as, b.id),
   'POST /api/progress': (b) => ({ task: store.progress(b.as, b.text, b.expect) }),
   'POST /api/ask': (b) => ({ task: store.ask(b.as, b.text, !!b.forUser) }),
+  // 领卡后核对登录：头像对不上或停在登录页。这个 profile 标成「需要登录」（整机共享，不再分给别人），提问通知 leader 转告用户
+  'POST /api/login-needed': (b) => {
+    const { task, profile } = store.loginWait(b.as, b.account, b.text);
+    markLogin(profile.id, { name: profile.name, account: profile.account ?? '', project: projectName(root), task: task.id, agent: b.as, note: String(b.text ?? '').slice(0, 300) });
+    return { task, profile };
+  },
   // 提交检查：CLI 先问要跑哪些命令，在 worker 那边跑（编译可能要几分钟，不能占着服务），没通过再报回来记到时间线上
   'POST /api/submit-check/plan': async (b) => {
     const plan = store.submitCheckPlan(b.as);

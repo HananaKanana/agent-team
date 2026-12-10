@@ -9,7 +9,7 @@ import { AteamError } from '../errors.js';
 import { DEFAULT_TEST_TEMPLATE, isTestRole } from '../format.js';
 import { rulesFor, sectionCounts } from '../rules.js';
 import { dataDir, root, rulesFile, store, testTemplateFile } from './context.js';
-import { egoProfileList } from './agents.js';
+import { egoProfileList, publishEgo } from './agents.js';
 
 // 新领到、接手、继续的任务附上项目规则；打回意见和答复只是补充消息，不重复附
 const RULES_KINDS = new Set(['task', 'handoff', 'resume', 'own', 'demo', 'demo_stopped', 'demo_wrap']);
@@ -82,10 +82,10 @@ export function withRules(result, agentId) {
   const t = result.task;
   if (t && (t.kind === 'demo' || /^(test|qa|测试)$/i.test(String(t.role ?? '').trim()) || isUxRole(t.role))) {
     result = { ...result, browser: store.config().testBrowser };
-    // ego-browser：派卡、开始预演 / 演播时分一个测试用 profile 给这个 worker 独占（没有 ateam 开头的 profile 时不分，输出和以前一样）
+    // ego-browser：派卡、开始预演 / 演播时分测试用 profile 给这个 worker 独占（卡写了几个账号就各分一个；没有可用的 profile 时不分，输出和以前一样）
     if (result.browser === 'ego' && agentId && EGO_KINDS.has(result.kind)) {
       const egoProfile = store.assignEgoProfile(t.id, agentId, egoProfileList());
-      if (egoProfile) result.egoProfile = egoProfile;
+      if (egoProfile) { result.egoProfile = egoProfile; publishEgo(); }
     }
   }
   if (!RULES_KINDS.has(result.kind)) {

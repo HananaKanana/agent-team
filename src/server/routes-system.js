@@ -7,7 +7,7 @@ import { DIGEST_SECTIONS } from '../digest.js';
 import { AteamError } from '../errors.js';
 import { DEFAULT_TEST_TEMPLATE } from '../format.js';
 import { commitStats, ensureGitignore } from '../git.js';
-import { mode as runMode, version as ateamVersion } from '../install.js';
+import { projectName, readProjects, renameProject, mode as runMode, version as ateamVersion } from '../install.js';
 import { anyPushOn, EVENT_TYPES, maskedPush, pushEnabled, readDigest, readPrefs, saveDigest, savePrefs, savePush, sendPush, setPushEnabled } from '../push.js';
 import { leadRules } from '../rules.js';
 import { explainGitError, untrackBoardFiles } from '../sync.js';
@@ -15,9 +15,10 @@ import { buildReport } from '../usage-report.js';
 import { saveViewPref } from '../view-prefs.js';
 import { dataDir, lanLink, lanUrls, layout, ownersFile, port, root, staleWhy, store, TOOL_DIR } from './context.js';
 import { installInfo } from './install-info.js';
-import { leaderOnline, leaderSeenAt, watchers } from './live.js';
+import { leaderOnline, leaderSeenAt, pushSoon, watchers } from './live.js';
 import { readRules, readTestTemplate, writeTestTemplate } from './rules.js';
-import { doctor, egoProfiles, recheck, refreshEgoProfiles, spawnRoles } from './agents.js';
+import { doctor, egoProfiles, egoView, recheck, refreshEgoProfiles, spawnRoles } from './agents.js';
+import { clearLogin, setProfileAccount } from '../ego-share.js';
 import { checkUpdate, startUpdate, stopServer, updateInfo, updateSummary } from './update.js';
 import { attention } from './attention.js';
 import { digestMessage } from './push.js';
@@ -176,7 +177,25 @@ export const systemRoutes = {
   // 看板设置页的「刷新」：重新从 ego 读取测试用 profile
   'GET /api/ego-profiles': async (_b, url) => {
     if (url.searchParams.get('fresh') === '1') await refreshEgoProfiles();
-    return egoProfiles;
+    return egoView();
+  },
+  // 看板「设置 → 测试用 profile」：登记 profile 登的账号（只存账号名）；空 = 取消登记，不再分配
+  'POST /api/ego-profiles/account': (b) => {
+    setProfileAccount(b.id, b.account);
+    pushSoon();
+    return egoView();
+  },
+  // 用户重新登录好了：清掉「需要登录」，本项目里等它的提问自动答复
+  'POST /api/ego-profiles/login-done': (b) => {
+    const was = clearLogin(b.id);
+    const answered = store.loginDone(String(b.id ?? ''), was?.name ?? egoProfiles.list.find((p) => p.id === b.id)?.name ?? '');
+    pushSoon();
+    return { answered, other: was && was.project !== projectName(root) ? was : null };
+  },
+  // 本机登记的项目：项目名 → 目录（跨项目依赖 --after <项目名>:T99 用）
+  'GET /api/projects': () => ({ self: projectName(root), projects: readProjects().map((p) => ({ name: p.name ?? null, path: p.path, lastUsed: p.lastUsed ?? null })) }),
+  'POST /api/projects/rename': (b) => {
+    try { return renameProject(root, b.name); } catch (e) { throw new AteamError('INVALID', e.message); }
   },
   // 自检：启动时跑过一次，fresh=1 重跑
   'GET /api/doctor': async (_b, url) => {
@@ -213,7 +232,12 @@ export const systemRoutes = {
     update: updateSummary(),
     config: store.config(),
     // ego-browser 测试用 profile（只在选了 ego-browser 时有）
-    egoProfiles: store.config().testBrowser === 'ego' ? egoProfiles : null,
+    egoProfiles: egoView(),
+    // 待领取、但要的测试账号凑不齐空闲 profile 的卡：{ 卡号: { account, by } }
+    accountWait: store.accountWaits(),
+    // 跨项目依赖的状态：{ 'platform:T99': { ok, status, title, pushed?, project, error? } }
+    extDeps: Object.fromEntries(store.externalDeps()),
+    project: projectName(root),
     // 自检没过的项（看板顶部提示）
     doctor: (doctor ?? []).filter((c) => !c.ok),
     // 被别人正在改的同一批文件挡住、暂时不派的卡：{ 卡号: 挡着它的卡号 }

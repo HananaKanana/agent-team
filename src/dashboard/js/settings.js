@@ -56,17 +56,54 @@ async function refreshEgoProfiles() {
   await poll();
   renderHelper(true);
 }
+async function egoPost(path, body) {
+  try {
+    const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    settingsMsg = out.ok ? '' : out.message;
+  } catch { settingsMsg = '无法连接 ateam 服务。'; }
+  await poll();
+  renderHelper(true);
+}
+// 每个 profile 一行：名称、登记的账号、当前状态（空闲 / 被哪个项目的哪张卡占用 / 需要登录）
+function egoProfileRow(p, legacy) {
+  const input = el('input', { type: 'text', class: 'ego-acc', placeholder: '未登记', spellcheck: 'false', autocomplete: 'off', 'aria-label': `${p.name} 的账号名` });
+  input.value = p.account || '';
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('change', () => egoPost('/api/ego-profiles/account', { id: p.id, account: input.value.trim() }));
+  let state;
+  if (p.login) {
+    const tip = `${p.login.project ?? ''} ${p.login.task ?? ''}${p.login.agent ? `（${p.login.agent}）` : ''}报告登录已失效${p.login.note ? `：${p.login.note}` : ''}`;
+    state = [el('span', { class: 'ego-state login', title: tip }, '需要登录'),
+      el('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.preventDefault(); e.stopPropagation(); egoPost('/api/ego-profiles/login-done', { id: p.id }); } }, '已登录')];
+  } else if (p.holder) {
+    const where = [p.holder.project, p.holder.task].filter(Boolean).join(' · ');
+    state = el('span', { class: 'ego-state busy', title: p.holder.agent ? `由 ${p.holder.agent} 使用` : '' }, where || '使用中');
+  } else if (p.active) {
+    state = el('span', { class: 'ego-state free' }, '空闲');
+  } else {
+    state = el('span', { class: 'ego-state off' }, '不参与分配');
+  }
+  return el('div', { class: `ego-row${p.active ? '' : ' inactive'}` }, el('b', { class: 'ego-name', title: p.name }, p.name), input, el('span', { class: 'ego-cell' }, state));
+}
 function egoProfilesSetting() {
   const info = data.egoProfiles ?? { list: [], at: 0, error: null };
   const list = info.list ?? [];
-  const status = !info.at ? '正在读取 ego 中的 profile……'
-    : list.length ? `已启用 ${list.length} 个：${list.map((p) => p.name).join('、')}。`
-    : '未找到名称以 ateam 开头的 profile，所有 test worker 均使用默认 profile，登录状态互相共用。';
   const btn = el('button', { class: 'btn', type: 'button', disabled: egoRefreshing, onclick: (e) => { e.preventDefault(); e.stopPropagation(); refreshEgoProfiles(); } }, egoRefreshing ? '读取中…' : '刷新');
-  return el('div', { class: 'setting' }, btn, el('span', null,
-    el('b', null, '测试用 profile'),
-    el('span', { class: 'hint' }, status, info.error ? ` ${info.error}` : ''),
-    el('span', { class: 'hint' }, '各 profile 的 Cookie 和登录状态相互独立。test worker 领取测试卡或开始预演、演播时，自动分配一个未被占用的 profile 供其独占：优先沿用该 worker 或该任务上次使用的 profile；任务提交、作废、收回或 worker 离线后释放；全部被占用时使用默认 profile，并在任务说明中提示可能互相挤下线。ego 未提供新建 profile 的接口：如需增加，请在 ego lite 中新建 profile 并以 ateam 开头命名（如 ateam4），然后点击「刷新」。')));
+  const body = !info.at ? el('p', { class: 'hint' }, '正在读取 ego 中的 profile……')
+    : !list.length ? el('p', { class: 'hint' }, '未读取到默认 profile 以外的 profile。请先在 ego lite 中新建 profile，再点击「刷新」。')
+    : el('div', { class: 'ego-table' }, el('div', { class: 'ego-row ego-head' }, el('span', null, 'Profile'), el('span', null, '账号名'), el('span', null, '状态')), list.map((p) => egoProfileRow(p, info.legacy)));
+  return el('div', { class: 'setting setting-block ego-block' },
+    el('div', { class: 'ego-top' },
+      el('span', null,
+        el('b', null, '测试用 profile'),
+        el('span', { class: 'hint' }, '填写各 profile 已登录的测试账号名，test worker 按任务指定的账号（--account）领用对应 profile，每个 profile 同一时间只供一个任务使用，本机所有项目共用此登记。',
+          el('strong', null, '仅保存账号名，不保存口令。'), '未登记的 profile（包括默认 profile）不会被分配。'),
+        info.legacy && list.some((p) => p.active) ? el('span', { class: 'hint' }, '尚未登记任何账号，暂按原规则使用名称以 ateam 开头的 profile。') : null,
+        info.error ? el('span', { class: 'hint warn' }, info.error) : null),
+      btn),
+    body);
 }
 // 角色多选：标准角色是勾选块，自定义角色写在后面的输入框里（空格或逗号分隔）
 function rolesSetting(key, value) {

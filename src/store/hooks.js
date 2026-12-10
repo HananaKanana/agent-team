@@ -5,6 +5,9 @@ import { changed, now, state } from './core.js';
 import { addHistory, findAgent, getTask } from './common.js';
 import { touch } from './workers.js';
 import { isDemo } from './demo.js';
+import { ask } from './work.js';
+import { answer } from './review.js';
+import { AteamError } from '../errors.js';
 
 const KEEP_HOOK_SESSIONS = 300; // 编号 → 会话的历史，统计卡的 token 用量时用
 // hook 只知道会话，不知道 worker 编号，从 worker 自己跑的 ateam --as 命令里学到。
@@ -63,37 +66,118 @@ export function tabLost(agentId) {
   changed();
   return agent;
 }
-// worker 回执经 hook 收到的补充说明：送出的那段算已读、不再重复给；之后新追加的留着，hook 会再送
-// ego-browser 测试用 profile 分配（名称以 ateam 开头的 profile，服务从 ego 读出列表传进来）。
-// 一个 profile 同时只给一个 worker：被别的 worker 进行中的卡（含预演、演播）占着就不给。占用直接按卡的状态算，
-// 卡提交、作废、收回或 worker 下线后状态一变就自然空出来，不单独记释放。
-// 优先级：这个 worker 手上别的卡正在用的 → 这张卡上次用的（打回重做、预演后演播，登录状态和空间都在）→ 这个 worker 上次用的 → 第一个空闲的。
-// 都被占：返回 { shared: true }，worker 用默认 profile，可能和别人共用登录状态
+// ego-browser 测试用 profile 分配。服务从 ego 读出 profile 列表，只传进来在看板「设置」里登记过账号的 profile
+// （一个都没登记时沿用老规则：名称以 ateam 开头的 profile，account 为 null），标着「需要登录」的不传。
+// 一个 profile 同时只给一个 worker：被别的 worker 进行中的卡（含预演、演播）占着、或被本机别的项目占着就不给。
+// 本项目的占用直接按卡的状态算，卡提交、作废、收回或 worker 下线后状态一变就自然空出来，不单独记释放。
+// 卡写了账号（--account ceshi,admin）：每个账号各分一个登着这个账号的 profile，凑齐了才派（见 accountBlock）。
+// 没写账号的卡分一个 profile。优先级：这张卡上次用的（打回重做、预演后演播，登录状态和空间都在）→ 这个 worker 手上别的卡在用的
+// → 这个 worker 上次用的 → 第一个空闲的。都被占：返回 { shared: true }，worker 用默认 profile，可能和别人共用登录状态
 const EGO_ACTIVE = ['working', 'asking', 'demoing', 'wrapping'];
-export function assignEgoProfile(taskId, agentId, list) {
+let egoSource = () => ({ list: [], foreign: new Map(), all: [] });
+// 服务启动时设置：list 可分配的 profile [{ id, name, account }]；foreign 别的项目占着的 Map<id, { project, task, agent }>；
+// all 登记过账号的全部 profile（含需要登录的，带 login: true），用来说明为什么等
+export function setEgoSource(fn) { egoSource = fn; }
+export const taskProfiles = (t) => [t.egoProfile, ...(t.egoMore ?? [])].filter(Boolean);
+const active = (t) => !t.egoShared && EGO_ACTIVE.includes(t.status) && t.assignee && taskProfiles(t).length;
+// 本项目正占着的 profile（写进整机共享的占用记录）
+export function heldEgoProfiles() {
+  return state.tasks.filter(active).flatMap((t) => taskProfiles(t).map((p) => ({ id: p.id, task: t.id, agent: t.assignee })));
+}
+function heldBy(task, agentId, foreign) {
+  const local = new Map(state.tasks.filter((t) => t !== task && active(t) && t.assignee !== agentId).flatMap((t) => taskProfiles(t).map((p) => [p.id, { task: t.id, agent: t.assignee }])));
+  return (id) => local.get(id) ?? foreign.get(id) ?? null;
+}
+// 写了账号的卡：有账号凑不齐空闲的 profile（被占、需要登录）时先不派，返回 { account, by: [{ name, login?, project?, task?, agent? }] }；能派返回 null。
+// 某个账号一个登记的 profile 都没有：等也等不到，不拦，派卡输出里会说明
+export function accountBlock(task, agentId = null) {
+  const accounts = task.accounts ?? [];
+  if (!accounts.length) return null;
+  const { list, foreign, all = list } = egoSource();
+  const held = heldBy(task, agentId, foreign);
+  const used = new Set();
+  for (const account of accounts) {
+    const pool = all.filter((p) => p.account === account);
+    if (!pool.length) continue;
+    const pick = pool.find((p) => !p.login && list.some((x) => x.id === p.id) && !held(p.id) && !used.has(p.id));
+    if (pick) { used.add(pick.id); continue; }
+    return { account, by: pool.map((p) => ({ name: p.name, ...(p.login ? { login: true } : held(p.id) ?? {}) })) };
+  }
+  return null;
+}
+export function assignEgoProfile(taskId, agentId, list = egoSource().list, foreign = egoSource().foreign) {
   if (!list?.length) return null;
   const task = getTask(taskId);
   const agent = findAgent(agentId);
-  const held = new Set(state.tasks.filter((t) => t !== task && t.egoProfile && !t.egoShared && EGO_ACTIVE.includes(t.status) && t.assignee && t.assignee !== agentId).map((t) => t.egoProfile.id));
-  const free = (id) => id && list.some((p) => p.id === id) && !held.has(id);
-  const mine = state.tasks.find((t) => t !== task && t.egoProfile && !t.egoShared && EGO_ACTIVE.includes(t.status) && t.assignee === agentId)?.egoProfile?.id;
-  const pick = [mine, task.egoProfile?.id, agent?.egoProfile].find(free) ?? list.find((p) => free(p.id))?.id;
-  if (!pick) {
+  const held = heldBy(task, agentId, foreign);
+  const used = new Set();
+  const before = taskProfiles(task);
+  const mine = state.tasks.filter((t) => t !== task && active(t) && t.assignee === agentId).flatMap(taskProfiles).map((p) => p.id);
+  const pickFrom = (pool) => {
+    const free = (id) => id && pool.some((p) => p.id === id) && !held(id) && !used.has(id);
+    const id = [...before.map((p) => p.id), ...mine, agent?.egoProfile].find(free) ?? pool.find((p) => free(p.id))?.id;
+    if (id) used.add(id);
+    return id ? list.find((p) => p.id === id) : null;
+  };
+  const accounts = task.accounts ?? [];
+  const picks = [];
+  const missing = [];
+  if (accounts.length) {
+    for (const account of accounts) {
+      const bound = list.filter((p) => p.account === account);
+      // 老规则（没登记账号）下 profile 没有账号：分一个，worker 自己用这个账号登录
+      const p = pickFrom(bound.length ? bound : list.filter((x) => !x.account));
+      if (p) picks.push({ id: p.id, name: p.name, account }); else missing.push(account);
+    }
+  } else {
+    const p = pickFrom(list);
+    if (p) picks.push({ id: p.id, name: p.name, account: p.account ?? null });
+  }
+  if (!picks.length) {
     if (!task.egoShared) {
       task.egoShared = true;
-      addHistory(task, 'profile', agentId, `测试用的 ego profile（${list.map((p) => p.name).join('、')}）均被其他 worker 占用，本次使用默认 profile，可能与其他 worker 共用登录状态`);
+      addHistory(task, 'profile', agentId, `测试用的 ego profile（${list.map((p) => p.name).join('、')}）均被占用或不可用，本次使用默认 profile，可能与其他 worker 共用登录状态`);
       changed();
     }
-    return { shared: true, names: list.map((p) => p.name) };
+    return { shared: true, names: list.map((p) => p.name), missing };
   }
-  const profile = list.find((p) => p.id === pick);
-  if (task.egoProfile?.id !== pick || task.egoShared) {
-    const before = task.egoProfile && !task.egoShared ? task.egoProfile.name : null;
-    task.egoProfile = { id: profile.id, name: profile.name };
+  const sig = (arr) => arr.map((p) => `${p.id}/${p.account ?? ''}`).join(',');
+  if (sig(before) !== sig(picks) || task.egoShared) {
+    task.egoProfile = picks[0];
+    if (picks.length > 1) task.egoMore = picks.slice(1); else delete task.egoMore;
     delete task.egoShared;
-    addHistory(task, 'profile', agentId, before ? `测试用的 ego profile 由「${before}」改为「${profile.name}」` : `测试使用 ego profile「${profile.name}」`);
+    const desc = picks.map((p) => `「${p.name}」${p.account ? `（账号 ${p.account}）` : ''}`).join('、');
+    addHistory(task, 'profile', agentId, before.length ? `测试用的 ego profile 改为${desc}` : `测试使用 ego profile ${desc}`);
     changed();
   }
-  if (agent && agent.egoProfile !== pick) { agent.egoProfile = pick; changed(); }
-  return { id: profile.id, name: profile.name };
+  if (agent && agent.egoProfile !== picks[0].id) { agent.egoProfile = picks[0].id; changed(); }
+  return { id: picks[0].id, name: picks[0].name, account: picks[0].account, all: picks, missing };
+}
+// worker 领卡后核对登录状态：右上角头像 / 用户名对不上，或停在登录页 → ateam login-needed。
+// 标出是哪个 profile（服务把它记进整机共享的「需要登录」，不再分给别人），再以「需要用户处理」的提问通知 leader 转告用户
+export function loginWait(agentId, account = '', note = '') {
+  const agent = findAgent(agentId);
+  const task = agent?.currentTask && getTask(agent.currentTask);
+  if (!task || !['working', 'asking', 'demoing'].includes(task.status)) throw new AteamError('BAD_STATE', '你手上没有进行中的任务。');
+  const mine = taskProfiles(task);
+  if (!mine.length) throw new AteamError('BAD_STATE', `${task.id} 没有分配测试用的 ego profile，登录问题直接用 ateam ask --as ${agentId} 说明。`);
+  account = String(account ?? '').trim();
+  const profile = account ? mine.find((p) => p.account === account) : mine.length === 1 ? mine[0] : null;
+  if (!profile) throw new AteamError('INVALID', account ? `${task.id} 分到的 profile 里没有账号 ${account}：${mine.map((p) => `「${p.name}」${p.account ?? ''}`).join('、')}。` : `${task.id} 分到了 ${mine.length} 个 profile，请用 --account 指明是哪个账号：${mine.map((p) => p.account).join('、')}。`);
+  note = String(note ?? '').trim();
+  task.loginWait = profile.id;
+  const who = profile.account ? `账号 ${profile.account}` : '测试账号';
+  ask(agentId, `ego profile「${profile.name}」的登录已失效${note ? `（${note}）` : ''}，需要用户在 ego lite 中切到「${profile.name}」重新登录${who}。登录后请在看板「设置 → 测试用 profile」中点「已登录」（会自动答复我），或直接答复。`, true);
+  return { task, profile };
+}
+// 用户在看板点了「已登录」：本项目里等这个 profile 登录的提问自动答复
+export function loginDone(profileId, name = '') {
+  const done = [];
+  for (const t of state.tasks) {
+    if (t.loginWait !== profileId) continue;
+    delete t.loginWait;
+    if (t.status === 'asking') { answer(t.id, `用户已在 ego profile「${name || profileId}」重新登录，请刷新页面、确认头像对得上后继续。`, 'user'); done.push(t.id); }
+  }
+  if (done.length) changed();
+  return done;
 }

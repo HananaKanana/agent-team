@@ -149,3 +149,12 @@ code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; 
 .cancelled-row .av { width: 22px; height: 22px; font-size: 10px; filter: grayscale(1); opacity: .7; }
 @media (max-width: 700px) { .cancelled-row { grid-template-columns: 48px minmax(0, 1fr) 24px; } .cancelled-row .tag, .cancelled-row .why { display: none; } }
 
+/* 详情：依赖、测试账号的小标签 */
+.dep-chip, .acct-tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; margin: 0 4px 4px 0; border-radius: 4px; background: var(--sunken); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dep-chip .ico { width: 11px; height: 11px; color: var(--approved); }
+.dep-chip.ok { color: var(--muted); }
+.dep-chip.ext { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 35%, transparent); background: var(--brand-soft); color: var(--brand-ink); }
+.dep-chip.ext.ok { box-shadow: none; background: color-mix(in srgb, var(--approved) 12%, transparent); color: var(--approved); }
+.dep-chip em { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.acct-tag { background: color-mix(in srgb, var(--asking) 14%, transparent); color: color-mix(in srgb, var(--asking) 70%, var(--ink)); font-weight: 600; }
+.acct-tag.plain { background: var(--sunken); color: var(--ink); font-weight: 500; }

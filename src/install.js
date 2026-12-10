@@ -329,12 +329,53 @@ export function readProjects() {
   } catch { return []; }
 }
 
-// ateam serve 启动时调用：把项目目录记进列表（最近用的排前面）
+// ateam serve 启动时调用：把项目目录记进列表（最近用的排前面）。
+// 每个项目有一个整机唯一的项目名（默认取目录名，重名时加 -2、-3），跨项目依赖 --after <项目名>:T99 靠它找到目录
+export const PROJECT_NAME_RE = /^[\p{L}\p{N}_.-]{1,40}$/u;
+function uniqueName(list, want, path) {
+  const taken = new Set(list.filter((p) => p.path !== path && p.name).map((p) => p.name.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? want : `${want}-${n}`;
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+}
+function writeProjects(list) {
+  mkdirSync(configDir(), { recursive: true });
+  writeFileSync(projectsFile(), `${JSON.stringify({ projects: list }, null, 2)}\n`);
+}
 export function rememberProject(root) {
   try {
     const path = resolve(root);
-    const list = [{ path, lastUsed: Date.now() }, ...readProjects().filter((p) => p.path !== path)].slice(0, 30);
-    mkdirSync(configDir(), { recursive: true });
-    writeFileSync(projectsFile(), `${JSON.stringify({ projects: list }, null, 2)}\n`);
+    const old = readProjects();
+    const had = old.find((p) => p.path === path);
+    const base = basename(path).replace(/[^\p{L}\p{N}_.-]+/gu, '-') || 'project';
+    const name = had?.name ?? uniqueName(old, base, path);
+    const list = [{ ...had, path, name, lastUsed: Date.now() }, ...old.filter((p) => p.path !== path)].slice(0, 30);
+    // 老列表里没名字的项目补上
+    for (const p of list) if (!p.name) p.name = uniqueName(list, basename(p.path).replace(/[^\p{L}\p{N}_.-]+/gu, '-') || 'project', p.path);
+    writeProjects(list);
   } catch {}
+}
+// 项目名 → 目录（大小写不敏感）；找不到返回 null
+export function projectByName(name) {
+  const key = String(name ?? '').trim().toLowerCase();
+  return readProjects().find((p) => p.name && p.name.toLowerCase() === key) ?? null;
+}
+export function projectName(root) {
+  const path = resolve(root);
+  return readProjects().find((p) => p.path === path)?.name ?? basename(path);
+}
+export function renameProject(root, name) {
+  name = String(name ?? '').trim();
+  if (!PROJECT_NAME_RE.test(name)) throw new Error('项目名只能包含字母、数字、汉字和 _ . -，不超过 40 个字符。');
+  const path = resolve(root);
+  const list = readProjects();
+  const me = list.find((p) => p.path === path);
+  if (!me) throw new Error(`项目 ${path} 还没有登记（在项目里运行一次 ateam serve 就会登记）。`);
+  const clash = list.find((p) => p.path !== path && p.name && p.name.toLowerCase() === name.toLowerCase());
+  if (clash) throw new Error(`项目名 ${name} 已被 ${clash.path} 使用。`);
+  const before = me.name;
+  me.name = name;
+  writeProjects(list);
+  return { before, name, path };
 }

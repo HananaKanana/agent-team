@@ -393,6 +393,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
             menu.addItem(it)
         }
         _ = add("添加项目…", #selector(addProject(_:)))
+        // 两个以上项目在运行：一键全部重启（升级后换新代码时用）
+        let live = projects.filter { statuses[$0]?.running == true }
+        if live.count > 1 {
+            _ = add("重启全部服务（\(live.count) 个运行中）", #selector(restartAll(_:)), enabled: live.allSatisfy { busy[$0] == nil })
+        }
         menu.addItem(.separator())
         if mode == "installed" {
             if updating { _ = add("正在下载更新…", nil, enabled: false) }
@@ -761,7 +766,28 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
     }
 
     @objc func restart(_ sender: NSMenuItem) {
-        guard let p = sender.representedObject as? String, let port = port(p) else { return }
+        guard let p = sender.representedObject as? String else { return }
+        restartProject(p) { ok, log in
+            if !ok { self.alert("重启失败", "服务没有在 20 秒内重新启动。本次重启的日志：\n\n" + log) }
+        }
+    }
+    // 所有运行中的项目一起重启；失败的合并成一个提示
+    @objc func restartAll(_ sender: NSMenuItem) {
+        let live = projects.filter { statuses[$0]?.running == true && busy[$0] == nil }
+        var left = live.count
+        var failed: [String] = []
+        for p in live {
+            restartProject(p) { ok, _ in
+                if !ok { failed.append(URL(fileURLWithPath: p).lastPathComponent) }
+                left -= 1
+                if left == 0 && !failed.isEmpty {
+                    self.alert("部分服务重启失败", "以下项目没有在 20 秒内重新启动：\(failed.joined(separator: "、"))。可在该项目的子菜单中点「查看日志」。")
+                }
+            }
+        }
+    }
+    func restartProject(_ p: String, done: @escaping (Bool, String) -> Void) {
+        guard let port = port(p) else { return done(false, "") }
         busy[p] = "重启中…"
         rebuild()
         let from = logMark(p)
@@ -770,7 +796,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             self.waitFor(p, running: true, seconds: 20) { ok in
                 self.busy[p] = nil
-                if !ok { self.alert("重启失败", "服务没有在 20 秒内重新启动。本次重启的日志：\n\n" + self.logTail(p, from: from)) }
+                done(ok, ok ? "" : self.logTail(p, from: from))
                 self.rebuild()
             }
         }

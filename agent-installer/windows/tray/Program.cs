@@ -564,6 +564,9 @@ namespace Ateam
                 items.Add(it);
             }
             Add(items, "添加项目…", AddProject);
+            // 两个以上项目在运行：一键全部重启（升级后换新代码时用）
+            var live = projects.Where(x => statuses.TryGetValue(x, out var s) && s.Running).ToList();
+            if (live.Count > 1) Add(items, "重启全部服务（" + live.Count + " 个运行中）", RestartAll, live.All(x => !busy.ContainsKey(x)));
             items.Add(new ToolStripSeparator());
 
             if (mode == "installed")
@@ -754,8 +757,34 @@ namespace Ateam
 
         private void Restart(string p)
         {
+            RestartProject(p, (ok, log) =>
+            {
+                if (!ok) Alert("重启失败", "服务没有在 20 秒内重新启动。本次重启的日志：\n\n" + log);
+            });
+        }
+
+        // 所有运行中的项目一起重启；失败的合并成一个提示
+        private void RestartAll()
+        {
+            var live = projects.Where(x => statuses.TryGetValue(x, out var s) && s.Running && !busy.ContainsKey(x)).ToList();
+            var left = live.Count;
+            var failed = new List<string>();
+            foreach (var p in live)
+            {
+                RestartProject(p, (ok, _) =>
+                {
+                    if (!ok) failed.Add(Name(p));
+                    left--;
+                    if (left == 0 && failed.Count > 0)
+                        Alert("部分服务重启失败", "以下项目没有在 20 秒内重新启动：" + string.Join("、", failed) + "。可在该项目的子菜单中点「查看日志」。");
+                });
+            }
+        }
+
+        private void RestartProject(string p, Action<bool, string> done)
+        {
             var port = Port(p);
-            if (port == null) return;
+            if (port == null) { done(false, ""); return; }
             busy[p] = "重启中…";
             var from = LogMark(p);
             Task.Run(() =>
@@ -765,7 +794,7 @@ namespace Ateam
                 OnUi(() => WaitFor(p, true, 20, ok =>
                 {
                     busy.Remove(p);
-                    if (!ok) Alert("重启失败", "服务没有在 20 秒内重新启动。本次重启的日志：\n\n" + LogTail(p, from));
+                    done(ok, ok ? "" : LogTail(p, from));
                 }));
             });
         }

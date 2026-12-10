@@ -302,12 +302,12 @@ export function stagePanels(t) {
   } else {
     const written = steps.filter((st) => sc?.recorded?.has(st.n)).length;
     top = el('section', { class: 'panel' },
-      el('h5', null, '操作记录', el('span', { class: 'hint' }, steps.length ? `已录 ${written} / ${steps.length} 步${sc?.viewport ? ` · 视口 ${sc.viewport}` : ''}` : '')),
+      el('h5', null, el('span', { class: 'key' }, t.id), '操作记录', el('span', { class: 'hint' }, steps.length ? `已录 ${written} / ${steps.length} 步${sc?.viewport ? ` · 视口 ${sc.viewport}` : ''}` : '')),
       !sc ? el('div', { class: 'empty' }, '读取中…') : written ? opsHtml(sc.raw) : el('div', { class: 'empty' }, '暂无操作记录。点击「开始预演」，worker 将逐步执行并记录在此。'));
   }
   const runs = (t.runs || []).slice().reverse().slice(0, 5);
   const history = el('section', { class: 'panel' },
-    el('h5', null, '运行记录', el('span', { class: 'hint' }, `共 ${(t.runs || []).length} 次${(t.runs || []).length > 5 ? '，显示最近 5 次' : ''}`)),
+    el('h5', null, el('span', { class: 'key' }, t.id), '运行记录', el('span', { class: 'hint' }, `共 ${(t.runs || []).length} 次${(t.runs || []).length > 5 ? '，显示最近 5 次' : ''}`)),
     runs.length ? el('table', { class: 'demo-runs' },
       el('thead', null, el('tr', null, ['开始', '类型', '执行者', '结果', '说明'].map((h) => el('th', null, h)))),
       el('tbody', null, runs.map((r) => el('tr', null,
@@ -337,7 +337,7 @@ export function stepOutline(t) {
   const cur = s?.n ?? 0;
   const only = t.status === 'demoing' ? runSteps(t) : null;
   const recCount = sc ? sc.steps.filter((st) => sc.recorded?.has(st.n)).length : 0;
-  const head = el('h4', null, '脚本步骤', el('span', { class: 'hint', title: '已录：操作记录中有有效的动作块，演播时可直接回放' }, sc ? `共 ${sc.steps.length} 步 · 已录 ${recCount}` : ''),
+  const head = el('h4', null, el('span', { class: 'key' }, t.id), el('span', { class: 'ttl', title: t.title }, t.title), el('span', { class: 'hint', title: '已录：操作记录中有有效的动作块，演播时可直接回放' }, sc ? `共 ${sc.steps.length} 步 · 已录 ${recCount}` : ''),
     sc && recCount < sc.steps.length ? el('span', { class: 'hint legend', title: '编号带红色虚线圈的步骤尚未录制动作块' }, el('i'), '未录') : null);
   if (!sc) return el('aside', { class: 'outline' }, head, el('div', { class: 'empty' }, '读取中…'));
   if (sc.error && !sc.steps.length) return el('aside', { class: 'outline' }, head, el('div', { class: 'empty' }, sc.error));

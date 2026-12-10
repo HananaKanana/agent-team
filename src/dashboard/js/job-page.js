@@ -41,6 +41,7 @@ export function acceptButtons(job) {
   ];
 }
 export const ACCEPT_HINT = '测试无误后点击「验收通过」；如有问题，请在对话中向 leader 说明，leader 将在该需求下新增修复任务。';
+const demoPick = new Map(); // 演播需求 → 最近选中的卡
 export function renderMain() {
   resetRelated();
   requestAnimationFrame(clipCardTags); // 画完再量标签有没有溢出
@@ -89,12 +90,14 @@ export function renderMain() {
     : el('div', { class: 'job-head has-side' }, el('div', { class: 'job-main' }, headMain), jobSide(job, tasks, longDesc && !descOpen));
   if (job.demo) {
     main.removeAttribute('aria-busy');
-    // 一张卡时右边放它的步骤大纲；多张时放正在运行的那张（没有就第一张）
-    const focus = tasks.find((t) => ['queued', 'demoing', 'wrapping'].includes(t.status)) || tasks[0];
+    // 下方的操作记录和右边的步骤大纲跟着「选中的卡」走：正在运行的那张优先，其次是点开过的（详情里打开的），没有就第一张
+    if (tasks.some((t) => t.id === view.task)) demoPick.set(job.id, view.task);
+    const focus = tasks.find((t) => ['queued', 'demoing', 'wrapping'].includes(t.status))
+      || tasks.find((t) => t.id === demoPick.get(job.id)) || tasks[0];
     const outlineScroll = main.querySelector('.outline ol')?.scrollTop;
     fill(main, head, tasks.length
       ? el('div', { class: 'demo-layout' },
-        el('div', { class: 'demo-left' }, el('div', { class: 'demo-list' }, tasks.map(demoRow)), stagePanels(focus)),
+        el('div', { class: 'demo-left' }, el('div', { class: 'demo-list' }, tasks.map((t) => demoRow(t, tasks.length > 1 && t.id === focus.id))), stagePanels(focus)),
         stepOutline(focus))
       : emptyState('split', '暂无演播卡', '向 leader 说明演播内容，leader 将确认演播步骤、编写脚本并创建演播卡。'),
     cancelledSection(cancelled));

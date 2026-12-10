@@ -19,6 +19,9 @@
 .panel { background: var(--raised); border-radius: 6px; box-shadow: var(--shadow-card); padding: 12px 16px 14px; min-width: 0; }
 .panel h5 { margin: 0 0 8px; font-size: 12.5px; font-weight: 650; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .panel h5 .hint { margin-left: auto; font-weight: 400; }
+.panel h5 .key, .outline h4 .key { flex: none; padding: 0 6px; border-radius: 4px; font-size: 11.5px; font-weight: 650; line-height: 18px; color: var(--brand-ink, var(--brand)); background: var(--brand-soft); font-variant-numeric: tabular-nums; }
+.outline h4 .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline h4 .hint { flex: none; }
 .panel .big { font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--ink); }
 .panel .say { margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
 .panel .md { font-size: 13px; line-height: 1.65; }
@@ -65,6 +68,9 @@
   background: var(--raised); color: var(--ink); box-shadow: var(--shadow-card); font: inherit;
 }
 .demo-row:hover { background: var(--raised-hover); box-shadow: var(--shadow-lift); }
+/* 选中的卡：下方操作记录、右侧脚本步骤显示的就是它 */
+.demo-row.picked { box-shadow: inset 3px 0 0 var(--brand), var(--shadow-card); background: color-mix(in srgb, var(--brand-soft) 45%, var(--raised)); }
+.demo-row.picked:hover { box-shadow: inset 3px 0 0 var(--brand), var(--shadow-lift); }
 .demo-row .t { font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .demo-row .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .demo-row .meta code { font-size: 12px; background: var(--sunken); padding: 1px 6px; border-radius: 3px; }

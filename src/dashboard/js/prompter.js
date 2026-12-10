@@ -144,7 +144,7 @@ if (PROMPTER_NATIVE) {
   strip.addEventListener('mouseleave', () => { clearTimeout(hideTimer); hide(); });
 }
 let lastStripStep = null;
-export function demoRow(t) {
+export function demoRow(t, picked = false) {
   const [label, color] = DEMO_STATUS[t.status] || [t.status, 'pending'];
   const runs = t.runs || [];
   const last = runs[runs.length - 1];
@@ -152,7 +152,7 @@ export function demoRow(t) {
   const open = () => { view.task = t.id; saveView(); renderDrawer(true); };
   // 行里有按钮，行本身不能也是 button：用可聚焦的 div
   return el('div', {
-    class: 'demo-row', 'data-id': t.id, role: 'button', tabindex: '0', title: `${t.id} ${t.title}`,
+    class: `demo-row${picked ? ' picked' : ''}`, 'data-id': t.id, role: 'button', tabindex: '0', title: `${t.id} ${t.title}`,
     onclick: open, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } },
     // 右键：和看板上的卡一样，有打开详情、收回、作废、复制
     oncontextmenu: (e) => { e.preventDefault(); getSelection()?.removeAllRanges(); openCardMenu(t.id, e.clientX, e.clientY); },

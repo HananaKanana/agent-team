@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { projectByName, readProjects } from '../src/install.js';
 import {
-  formatCards, formatError, formatEventLine, formatEvents, formatJob, formatJobs, formatStatus, formatTask, staffingHint, formatWait, formatReview } from '../src/format.js';
+  formatCards, formatError, formatEventLine, formatEvents, formatJob, formatJobs, formatStatus, formatTask, staffingHint, formatWait, formatReview, needsReviewBuild } from '../src/format.js';
 
 // 服务地址：ATEAM_URL 优先；否则从当前目录往上找 .ateam/port（serve 启动时写下的实际端口，
 // 7700 被别的项目占用时会自动换成 7701、7702……）；都没有就用 7700。
@@ -878,7 +878,8 @@ const commands = {
   async approve({ positional }) {
     const id = requireArg(positional[0], '任务编号', 'ateam approve T3 "备注"');
     const { task } = await request('POST', '/api/approve', { id, text: positional[1] ?? '' });
-    return `已通过 ${task.id}。${withStaffing(await staffing())}`;
+    const unbuilt = needsReviewBuild(task) ? `\n注意：${task.id} 通过前没有运行 ateam review build 编译。以后 review 开发卡，先 ateam review build <任务> 编译通过再 approve；还没配编译命令就按项目规则用 ateam review config 配上。` : '';
+    return `已通过 ${task.id}。${unbuilt}${withStaffing(await staffing())}`;
   },
 
   async reject({ positional }) {

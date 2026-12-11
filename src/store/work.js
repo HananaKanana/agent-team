@@ -112,7 +112,7 @@ export function recordSubmit(agentId, summary, commit, checks = null) {
   task.status = 'submitted';
   addHistory(task, 'submitted', agent.id, summary, commit);
   emit('submitted', {
-    taskId: task.id, agentId: agent.id,
+    taskId: task.id, agentId: agent.id, build: !!commit && isDevRole(task.role),
     text: commit ? `${task.id} 已提交 ${commit}：${summary}` : `${task.id} 已提交（无代码改动）：${summary}`,
   });
   changed();

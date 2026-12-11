@@ -43,7 +43,8 @@ export function refreshEgoProfiles() {
         const line = `${stdout}\n${stderr}`.split('\n').find((l) => l.startsWith('ATEAM_PROFILES '));
         if (!line) throw new Error('ego-browser 没有返回 profile 列表');
         const all = JSON.parse(line.slice('ATEAM_PROFILES '.length));
-        const list = all.filter((p) => p && !p.isDefault && p.id != null)
+        // 用户自己的 profile 固定是 id 为 Default 的那个；isDefault 标的是 ego 当前的默认 profile，worker 用过 ateam1 后会变成 ateam1，不能拿来排除
+        const list = all.filter((p) => p && p.id != null && String(p.id) !== 'Default')
           .map((p) => ({ id: String(p.id), name: String(p.name) }))
           .sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true }));
         egoProfiles = { list, at: Date.now(), error: null };

@@ -83,6 +83,12 @@ export function formatReview(files) {
   return lines.join('\n') + '\n';
 }
 
+// 开发卡有提交、还没跑过 review 编译：提醒 leader 先 ateam review build（历史里 review 编译的记录以「review 编译」开头）
+export function needsReviewBuild(task) {
+  return isDevRole(task.role) && task.commits?.length > 0 && !task.history.some((h) => h.type === 'check' && h.actor === 'lead' && h.text.startsWith('review 编译'));
+}
+const REVIEW_BUILD_HINT = (id) => `先 ateam review build ${id} 编译这张卡的提交（不要自己建 worktree 敲命令；还没配编译命令时它会说明怎么用 ateam review config 配）`;
+
 export function formatTask(task) {
   if (task.kind === 'demo') return formatDemoTask(task);
   const lines = [];
@@ -107,6 +113,7 @@ export function formatTask(task) {
   lines.push('');
   if (task.commits.length) task.commits.forEach((c) => lines.push(`- ${c}`));
   else lines.push('（暂无）');
+  if (task.status === 'submitted' && needsReviewBuild(task)) lines.push('', `**review：${REVIEW_BUILD_HINT(task.id)}，再 ateam approve 或 ateam reject。**`);
   lines.push('');
   if (task.critiques?.length) {
     lines.push('## 审卡意见');
@@ -697,7 +704,7 @@ const EVENT_HINT = {
     ? '某个角色有待领取的卡、却没有在线 worker 时，你可以 ateam spawn --role <角色> 自己启动，一次一个；ateam status 的「缺人」一节列出了要开的角色'
     : '以后缺人时照旧请用户开窗口，或请用户在看板「worker」页点「启动」，不要再运行 ateam spawn'),
   leader_back: () => '这些卡的 worker 多半已经在做别的卡了。答复或打回后卡会自动交回原 worker（它不在线就换人接手），你照常 answer / approve / reject 就行',
-  submitted: (e) => `review：ateam show ${e.taskId}，然后 ateam approve ${e.taskId} 或 ateam reject ${e.taskId} "<修改意见>"`,
+  submitted: (e) => `review：ateam show ${e.taskId}${e.build ? `，${REVIEW_BUILD_HINT(e.taskId)}` : ''}，然后 ateam approve ${e.taskId} 或 ateam reject ${e.taskId} "<修改意见>"`,
   task_held: (e) => `处理：ateam task edit ${e.taskId} ... 后 ateam release ${e.taskId}，或自己修改后 ateam approve ${e.taskId}`,
   leave_request: (e) => (e.last
     ? `它是 ${e.role} 角色最后一个 worker，下线需要你和用户都同意：近期不会再有 ${e.role} 任务的话，先问用户，用户同意后 ateam dismiss ${e.agentId} --user-approved；要留着就不用管，它会继续等待`
@@ -723,7 +730,7 @@ export function formatEvents(events) {
 }
 
 const PENDING_HINT = {
-  submitted: (t) => `review：ateam show ${t.id}`,
+  submitted: (t) => `review：ateam show ${t.id}${needsReviewBuild(t) ? `，${REVIEW_BUILD_HINT(t.id)}` : ''}`,
   asking: (t) => {
     const q = [...t.history].reverse().find((h) => h.type === 'asked');
     return `问题：${oneLine(q?.text ?? '')} —— 回答：ateam answer ${t.id} "<答复>"`;

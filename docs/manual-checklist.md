@@ -105,6 +105,7 @@
 17. [ ] leader 直接修改：leader 提交后运行 `ateam leader-fix --job J? "改了什么" --task T?`，输出写明已登记和提交号；那张卡的时间线多一条「leader 直接修改」；之后在这个需求里新派的测试卡领卡输出有「## leader 直接修改（一并测试）」列出这些改动；`ateam report` 提交的汇报里自动多出「## leader 直接修改」一节（汇报里已经写了这一节的不重复加）
 18. [ ] 最后一个 worker 的保留时长：设置里「每个角色至少保留一个 worker」开着、「最后一个 worker 的保留时长」为 30 分钟时，某角色 30 分钟内没有新建或通过的卡、也没有在等依赖的卡，它唯一的 worker 空闲后直接下线，leader 不收到 leave_request；30 分钟内刚通过过卡时照旧申请（事件写「最后一个」）；设为 0 时始终申请
 19. [ ] review 编译配置由 leader 填：清空「review 编译命令」后让 leader 运行 `ateam review build <卡号>`，报错提示用 `ateam review config --cmd …` 按项目规则配置；leader 配好后看板「设置 → review」里显示这些命令（不刷新，几秒内），`ateam review config` 不带参数列出当前命令和目录；「review 编译目录」输入框占满整行
+20. [ ] review 编译提示：开发卡提交后 leader 收到的 `[submitted]` 事件、`ateam status` 待处理列表和 `ateam show T?` 都写着「先 ateam review build T? 编译」；测试卡、无代码改动的提交不出现这条；运行过 `ateam review build` 后 `ateam show` 不再提示；没编译就 `ateam approve` 的开发卡，输出多一条「通过前没有运行 ateam review build」的提醒
 
 ## 无 leader 模式
 
@@ -241,6 +242,7 @@
 30. [ ] 测试浏览器本机通用：设置页「测试浏览器」分组标着「本机通用」，「worker」分组里不再有「测试用的浏览器」；在项目 A 的看板把它改成 ego-browser，打开项目 B 的看板设置（不刷新等约 20 秒，或刷新页面）也显示 ego-browser，B 的 test worker 新领测试卡输出「## 浏览器：ego-browser」；在 B 改回「平台自带」后 A 也跟着变；`~/.config/ateam/settings.json` 里记着 testBrowser
 31. [ ] 共用账号表：项目 A 的「测试账号」表上方「共用此表的项目」列出本机其他项目；在 A 登记 Profile 2 = ceshi、在 B 登记 Profile 3 = admin，A 里点亮 B 后两边的表都是 ceshi + admin，B 的设置里 A 也是点亮的；B 的 test worker 用 `ateam login-needed` 标 Profile 2 需要登录后，A 的表里 Profile 2 也显示「需要登录」，在 A 点「已登录」后约 20 秒内 B 那个 worker 收到答复；在 B 里取消 A，两边保留同样的登记，之后各改各的互不影响；A 的卡占着 Profile 2 时，不共用的项目 C 也分不到 Profile 2
 32. [ ] worker 自己登记账号名：ateam1 未登记，派一张 `--account ceshi` 的测试卡，worker 输出写明「ateam1」还没登记账号、自己用 ceshi 登录、核对头像后运行 `ateam login-ok --as <编号> --account ceshi`；运行后看板「测试账号」表里 ateam1 显示 ceshi，卡时间线有「已把 ego profile「ateam1」登记为账号 ceshi」；之后派 `--account ceshi` 的卡直接分到 ateam1，输出改为「用户已登录好」并要求核对头像；ateam1 被占时新的 ceshi 卡显示「等账号 ceshi」，不分 ateam2；对已登记成 admin 的 profile 运行 `login-ok --account ceshi` 被拒并提示用 login-needed
+33. [ ] 用户自己的 profile 不进账号表：test worker 用 ateam1 跑过一张卡后（ego lite 的默认 profile 会变成 ateam1），刷新设置页，「测试账号」表里 ateam1 照常列出、状态正确，「您的 ego」这一行不出现
 
 ## 存储与自检
 

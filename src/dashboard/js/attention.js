@@ -55,8 +55,8 @@ function attentionItems() {
   if (code && !code.detached && !code.noUpstream) {
     const now = Date.now();
     if (code.error) items.push({ key: 'code:error', text: '代码同步失败', body: code.error });
-    if (code.ahead > 0 && code.aheadSince && now - code.aheadSince >= 30 * 60 * 1000) items.push({ key: 'code:ahead', text: `${code.ahead} 个提交未推送`, body: `本地 ${code.branch} 有 ${code.ahead} 个提交超过 30 分钟未推送，同事拉取不到这些改动；与其路径重叠的同事任务会一直等待。请推送，或在「帮助 → 设置 → 多人协作」中开启自动推送。` });
-    if (code.behind > 0 && code.behindSince && now - code.behindSince >= 10 * 60 * 1000) items.push({ key: 'code:behind', text: `落后远程 ${code.behind} 个提交`, body: `本地 ${code.branch} 落后远程 ${code.behind} 个提交，worker 仍在旧代码上修改，后续合并更易冲突。请拉取，或在「帮助 → 设置 → 多人协作」中开启自动拉取。` });
+    if (code.ahead > 0 && code.aheadSince && now - code.aheadSince >= 30 * 60 * 1000) items.push({ key: 'code:ahead', text: `${code.ahead} 个提交未推送`, body: `本地 ${code.branch} 有 ${code.ahead} 个提交超过 30 分钟未推送，同事拉取不到这些改动；与其路径重叠的同事任务会一直等待。请推送，或在「管理 → 设置 → 多人协作」中开启自动推送。` });
+    if (code.behind > 0 && code.behindSince && now - code.behindSince >= 10 * 60 * 1000) items.push({ key: 'code:behind', text: `落后远程 ${code.behind} 个提交`, body: `本地 ${code.branch} 落后远程 ${code.behind} 个提交，worker 仍在旧代码上修改，后续合并更易冲突。请拉取，或在「管理 → 设置 → 多人协作」中开启自动拉取。` });
   }
   // 演播需求一直是进行中，但不需要 leader 在线
   const busy = data.state.jobs.some((j) => !j.demo && (j.status === 'planning' || j.status === 'active'));

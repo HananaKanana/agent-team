@@ -32,7 +32,7 @@ const SETTING_ITEMS = [
   { key: 'reviewDir', type: 'line', label: 'review 编译目录', placeholder: '/Users/me/code/review-{task}', hint: 'worktree 所在目录，{task} 替换为任务编号。依赖相对路径引用其他仓库时（如 link:../../../platform），需放在与项目同级的目录。留空使用系统临时目录。' },
   { key: 'rejectLimit', type: 'int', label: '打回次数上限', hint: '同一任务被打回达到该次数后停止自动派发并挂起，转由 leader 处理（改写任务或直接修改）。' },
   { group: 'leader' },
-  { key: 'autoNoLeader', type: 'bool', label: 'leader 离线时自动进入无 leader 模式', hint: '关闭时，仅在「帮助 → leader」中点击「下线」后进入。开启时，leader 离线（超过下方时长既未监听也未执行命令）也会自动进入，重新监听或执行命令后自动退出。token 用尽后，leader 的后台监听最多仍会保持约半小时，期间视为在线。' },
+  { key: 'autoNoLeader', type: 'bool', label: 'leader 离线时自动进入无 leader 模式', hint: '关闭时，仅在「管理 → leader」中点击「下线」后进入。开启时，leader 离线（超过下方时长既未监听也未执行命令）也会自动进入，重新监听或执行命令后自动退出。token 用尽后，leader 的后台监听最多仍会保持约半小时，期间视为在线。' },
   { key: 'leaderAwayMin', type: 'int', label: '离线判定时长（分钟）', hint: '仅在上方自动进入开关开启时生效。' },
 ];
 // 本机通用：存在 ~/.config/ateam，本机所有项目共用（ego 的 profile 和账号登记本来就是整机共用的）

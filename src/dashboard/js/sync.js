@@ -227,7 +227,7 @@ function renderPeersPage() {
   const peers = s?.peers ?? [];
   const cols = (...w) => el('colgroup', null, w.map((x) => el('col', { style: x ? `width:${x}` : '' })));
   const body = !s ? [el('p', { class: 'hint' }, '读取中…')]
-    : !s.enabled ? [el('div', { class: 'peers-empty' }, emptyState('users', '未开启看板同步', '在「帮助 → 设置 → 多人协作」中开启后，可在此查看同一项目中其他成员的进度。'))]
+    : !s.enabled ? [el('div', { class: 'peers-empty' }, emptyState('users', '未开启看板同步', '在「管理 → 设置 → 多人协作」中开启后，可在此查看同一项目中其他成员的进度。'))]
     : !peers.length ? [el('div', { class: 'peers-empty' }, emptyState('users', '暂无同事', '同一项目的其他成员开启看板同步后，约一分钟内显示在此处。其成员拉取本项目的代码并启动 ateam 后会自动开启同步。'))]
     : peers.map((p) => {
       const ws = p.presence?.workers ?? [];

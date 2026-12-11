@@ -124,7 +124,7 @@ export function renderWorkers() {
       onclick: (e) => { e.stopPropagation(); openHelper({ mode: 'offline' }); },
     }, `${offline.length} 个已离线`));
   }
-  if (chips.length === 1) chips.push(el('span', { class: 'hint' }, '暂无 worker 加入，可在右侧「帮助」中添加 worker'));
+  if (chips.length === 1) chips.push(el('span', { class: 'hint' }, '暂无 worker 加入，可在右侧「管理」中添加 worker'));
   box.replaceChildren(...chips);
   fitWorkers();
   renderHelper();
@@ -155,7 +155,7 @@ export function isLastOfRole(a) {
   const role = a.role.trim().toLowerCase();
   return data.state.agents.filter((x) => x.status === 'online' && !x.dismiss && x.role.trim().toLowerCase() === role).length === 1;
 }
-// leader 的状态卡（「帮助 → leader」最上面）：和 worker 卡一样，右边是下线 / 恢复。
+// leader 的状态卡（「管理 → leader」最上面）：和 worker 卡一样，右边是下线 / 恢复。
 // 下线 = 进入无 leader 模式：token 用完、暂时回不来时用
 async function setLeaderAway(on) {
   try {

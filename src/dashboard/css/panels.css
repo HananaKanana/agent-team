@@ -1,4 +1,4 @@
-/* 弹出层和面板：待处理气泡、帮助面板、设置、worker 卡片、提示条和气泡、页头标签、推送、用量 */
+/* 弹出层和面板：待处理气泡、管理面板、设置、worker 卡片、提示条和气泡、页头标签、推送、用量 */
 
 /* 「需要你处理」：从页头按钮下面弹出的气泡，不盖暗整个页面 */
 .att-pop { position: fixed; z-index: 30; top: 60px; right: 20px; }
@@ -47,7 +47,7 @@ input[type="checkbox"]:not(.switch):checked::after {
 .helper-btn + .btn.icon { margin-left: -8px; }
 #notify-btn[hidden] { display: none; }
 /* 提示词面板：顶部右侧弹出 */
-/* 帮助：右侧整高面板，和任务抽屉同一套样式；顶部标题和标签页固定 */
+/* 管理：右侧整高面板，和任务抽屉同一套样式；顶部标题和标签页固定 */
 .helper {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 15; width: min(560px, 100vw); overflow-y: auto;
   background: var(--surface); box-shadow: var(--shadow-pop), -16px 0 32px -12px rgba(9, 30, 66, .18);

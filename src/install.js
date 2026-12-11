@@ -188,7 +188,7 @@ function installHooks(bin) {
     const r = spawnSync(process.execPath, [bin, 'hook', 'install', '--platform', p], { encoding: 'utf8', timeout: 60000 });
     const lines = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split(/\r?\n/).filter((l) => l.trim());
     // 成功只要第一行；失败把原因（pnpm 输出等）多带几行，只有第一行看不出为什么失败
-    return r.status === 0 ? `✓ ${label} hook：${lines[0] ?? ''}` : `✗ ${label} hook 安装失败：${lines.slice(0, 8).join('\n')}\n（可在看板「帮助 → 安装」重试）`;
+    return r.status === 0 ? `✓ ${label} hook：${lines[0] ?? ''}` : `✗ ${label} hook 安装失败：${lines.slice(0, 8).join('\n')}\n（可在看板「管理 → 安装」重试）`;
   });
 }
 

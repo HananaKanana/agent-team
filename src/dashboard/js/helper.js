@@ -1,4 +1,4 @@
-// 帮助面板：给 worker 的提示词、安装引导、启动 worker、缺人提示
+// 管理面板：给 worker 的提示词、安装引导、启动 worker、缺人提示
 
 import { data } from './state.js';
 import { agentLabel, ago, avatar, criticProgress, el, fill, icon, roleStyle } from './util.js';
@@ -22,7 +22,7 @@ let msgArm = null; // 正在给哪个 worker 写消息
 export let helper = { open: false, focus: null };
 export function openHelper(opts = {}) { helper = { open: true, focus: null, ...opts }; renderHelper(); }
 export function closeHelper() { helper = { open: false, focus: null }; renderHelper(); }
-export const openGuide = (tab) => el('button', { class: 'btn primary', onclick: (e) => { e.stopPropagation(); openHelper({ tab }); } }, tab === 'lead' ? '查看 leader 提示词' : '打开帮助');
+export const openGuide = (tab) => el('button', { class: 'btn primary', onclick: (e) => { e.stopPropagation(); openHelper({ tab }); } }, tab === 'lead' ? '查看 leader 提示词' : '打开管理');
 
 export function renderHelper(force = false) {
   const panel = document.getElementById('helper');
@@ -75,7 +75,7 @@ export function renderHelper(force = false) {
   const scroll = panel.hidden ? 0 : panel.scrollTop;
   fill(panel,
     el('div', { class: 'panel-top' },
-      el('div', { class: 'helper-head' }, el('b', null, '帮助'), closeBtn),
+      el('div', { class: 'helper-head' }, el('b', null, '管理'), closeBtn),
       el('div', { class: 'tabs', role: 'tablist' }, tabBtn('worker', 'worker'), tabBtn('lead', 'leader'), tabBtn('install', '安装'), tabBtn('rules', '项目规则'), tabBtn('tests', '测试用例'), tabBtn('push', '推送'), tabBtn('settings', '设置'))),
     el('div', { class: 'panel-body' },
     tab === 'rules' || tab === 'settings' || tab === 'tests' || tab === 'install' || tab === 'push' ? null : el('p', { class: 'tab-hint' }, data.root ? `请将 agent 窗口的工作目录设为 ${data.root}，再发送对应的提示词。` : '请将各段提示词发送至对应的 agent 窗口。'),

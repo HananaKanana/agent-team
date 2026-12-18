@@ -185,6 +185,7 @@
 19. [ ] Windows：架构的「启动」弹出新的命令提示符窗口运行 claude，中文提示词显示正常
 20. [ ] leader 启动 worker 的回音：leader `ateam spawn --role frontend` 后，worker 加入时 leader 的监听收到 spawn_joined「你启动的 frontend worker 已加入，编号 frontend-?」；把新开的窗口关掉不让它加入，3 分钟后收到 spawn_timeout，提示请用户看一下窗口；用户在看板上点「启动」开的 worker 不推这两条
 21. [ ] 一个监听管几个项目：leader 在项目 A 里后台运行 `ateam watch --follow --projects B`，A 和 B 的事件都会收到，每行前面标 [A] / [B]；两个项目的看板上 leader 都显示在线；停掉 B 的服务，监听打印一行「[B] 服务不可达」后继续收 A 的事件，B 重启后打印「[B] 服务已恢复」并继续；`ateam --project B status` 显示 B 的状态
+22. [ ] DeepSeek Harness 0.3（路由默认要求 DSH 登录）上：装好新版 ateam 后看板「worker」页点「启动」能新开 worker 会话并发出提示词；旧版 DeepSeek Harness 上照样能启动；`cordis.patch.yml` 里 `ateam-launcher-` 后面的哈希随插件更新而变化
 
 ## 直接回复 worker
 

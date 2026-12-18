@@ -101,7 +101,7 @@ function promptText(body) {
 
 export function apply(ctx) {
   const key = loadKey()
-  ctx.effect(() => ctx.webServer.register({
+  const route = {
     kind: 'exact',
     path: ROUTE,
     handler: async (req, res) => {
@@ -128,5 +128,15 @@ export function apply(ctx) {
         send(res, 500, { ok: false, message: String(err?.message ?? err).slice(0, 500) })
       }
     },
-  }), 'ateam-launcher: route')
+  }
+  // DSH 0.3 起路由默认要求 DSH 自己的登录（auth 默认 'required'），ateam 拿不到那个身份，请求会在进插件前被拦成 401。
+  // 所以声明 auth: 'anonymous'，由上面的本机检查和密钥把关。旧版 DSH 没有这个字段，万一它因此拒绝注册，就按旧写法再注册一次
+  ctx.effect(() => {
+    try {
+      return ctx.webServer.register({ ...route, auth: 'anonymous' })
+    } catch (err) {
+      if (/duplicate/i.test(String(err?.message ?? ''))) throw err
+      return ctx.webServer.register(route)
+    }
+  }, 'ateam-launcher: route')
 }

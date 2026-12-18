@@ -146,7 +146,7 @@ ateam hook install --platform workbuddy   # WorkBuddy
 - worker 每完成一次操作就能收到补充说明，以及作废、立即下线、任务被收回、演播被叫停这类要它马上停手的通知；空闲等待时不会持续消耗 token。
 - 抢焦点的浏览器操作被拦下：除演播卡外，不许把浏览器或标签页切到前面，新开标签页每个 worker 只放行一次。
 - 测试卡、设计卡以外的 worker 用浏览器（dsh-cdp、`chrome-agent.sh`、ego-browser、WorkBuddy 的浏览器工具）一律拒绝，功能验证交给测试卡。
-- DeepSeek Harness 上一并装好启动插件：看板「worker」页的「启动」按钮、菜单栏的「启动 worker」和 `ateam spawn` 靠它新开 worker 会话。插件只接受本机、带密钥（`~/.dsh/ateam-launch.key`，仅本人可读）的请求，只能发 ateam 的开场提示词，工作目录必须是 ateam 项目。WorkBuddy 不需要插件：ateam 用它的任务链接填入提示词和工作目录，再模拟按回车发送，自动发送需要在「系统设置 → 隐私与安全性 → 辅助功能」里允许运行 `ateam serve` 的终端（菜单栏启动的服务是允许 ateam），否则请手动按回车。
+- DeepSeek Harness 上一并装好启动插件：看板「worker」页的「启动」按钮、菜单栏的「启动 worker」和 `ateam spawn` 靠它新开 worker 会话。插件只接受本机、带密钥（`~/.dsh/ateam-launch.key`，仅本人可读）的请求，只能发 ateam 的开场提示词，工作目录必须是 ateam 项目。新旧版 DeepSeek Harness 都能用；DeepSeek Harness 升级后启动不了 worker，先把 ateam 升级到最新版（装完会自动更新插件），再不行就运行 `ateam hook install --platform dsh`。WorkBuddy 不需要插件：ateam 用它的任务链接填入提示词和工作目录，再模拟按回车发送，自动发送需要在「系统设置 → 隐私与安全性 → 辅助功能」里允许运行 `ateam serve` 的终端（菜单栏启动的服务是允许 ateam），否则请手动按回车。
 
 不要交给 worker 去装：agent 平台通常只允许它写项目目录；看板的按钮由 ateam 服务执行，不受这个限制。平台升级后重新运行一次。详见 [docs/worker-hook-setup.md](docs/worker-hook-setup.md)。
 

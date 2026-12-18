@@ -75,7 +75,7 @@ async function findLauncher(key) {
       if (err instanceof AteamError) throw err;
     }
   }
-  throw new AteamError('BAD_STATE', `${NOT_INSTALLED}刚安装的话等几十秒再试。`);
+  throw new AteamError('BAD_STATE', `DeepSeek Harness 里的 ateam 启动插件没有响应：可能还没安装（刚安装的话等几十秒再试），也可能是 DeepSeek Harness 升级后插件需要更新。请把 ateam 升级到最新版，再在终端运行 ateam hook install --platform dsh（看板「管理 → 安装」第 ③ 步）。`);
 }
 
 const WORKBUDDY_ID = 'com.tencent.workbuddy.mac';

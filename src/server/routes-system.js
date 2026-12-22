@@ -18,6 +18,7 @@ import { installInfo } from './install-info.js';
 import { leaderOnline, leaderSeenAt, pushSoon, streams, watchers } from './live.js';
 import { liveProjects } from './projects.js';
 import { readRules, readTestTemplate, writeTestTemplate } from './rules.js';
+import { requestAccessibility } from '../accessibility.js';
 import { doctor, egoProfiles, egoView, recheck, refreshEgoProfiles, spawnRoles } from './agents.js';
 import { clearLogin, setProfileAccount, setShared } from '../ego-share.js';
 import { checkUpdate, startUpdate, stopServer, updateInfo, updateSummary } from './update.js';
@@ -119,7 +120,7 @@ export const systemRoutes = {
     if ('testBrowser' in b) {
       recheck().catch(() => {});
       if (settings.testBrowser === 'ego') refreshEgoProfiles().catch(() => {});
-    }
+    } else if ('spawnPlatform' in b) recheck().catch(() => {});
     return { settings };
   },
   // 没改过、或重置了：返回自带模板，custom 为 false
@@ -234,6 +235,9 @@ export const systemRoutes = {
       } catch (err) {
         throw new AteamError('BAD_STATE', err.message);
       }
+    } else if (b.key === 'accessibility') {
+      const ax = await requestAccessibility();
+      message = !ax || ax.trusted ? '权限已开启。' : `已打开系统设置。请在「辅助功能」列表中打开 ${ax.name} 的开关，开启后此提示自动消失。`;
     } else {
       throw new AteamError('INVALID', `自检项 ${b.key} 没有自动修复。`);
     }

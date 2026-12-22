@@ -1,10 +1,12 @@
 // 自检：服务启动时跑一遍，ateam doctor 也能手动跑。查的是「出了问题不会报错、只会悄悄做错」的地方，
 // 比如这台机器的 git 在某种路径写法下漏暂存新文件（以前 worker 的新文件漏交就是这个）。
-// 返回 [{ key, ok, title, detail, fix? }]，ok 为 false 的看板上会提示；有 fix 的看板上能一键修复
+// 返回 [{ key, ok, title, detail, text?, fix? }]，ok 为 false 的看板上会提示（text 是提示的标题，默认「自检：…有问题」）；
+// 有 fix 的看板上能一键处理，fix 是按钮文字，true 为「修复」
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkAccessibility } from './accessibility.js';
 import { commitPaths } from './git.js';
 
 const sh = (cwd, args) => new Promise((ok, fail) => execFile('git', args, { cwd }, (err, stdout) => (err ? fail(err) : ok(stdout))));
@@ -45,7 +47,17 @@ async function checkCommit() {
   }
 }
 
-export async function runDoctor({ root, install, multi = false, testBrowser = 'platform' }) {
+// 在 WorkBuddy 里启动 worker 要用「辅助功能」权限自动发送。用不到或查不出来时返回 null
+export async function accessibilityCheck(spawnPlatform) {
+  const ax = spawnPlatform === 'workbuddy' ? await checkAccessibility() : null;
+  if (!ax) return null;
+  return {
+    key: 'accessibility', title: 'WorkBuddy 自动发送', ok: ax.trusted, fix: '去开启', text: `需要为 ${ax.name} 开启「辅助功能」权限`,
+    detail: ax.trusted ? `${ax.name} 已有「辅助功能」权限` : `需要为 ${ax.name} 开启「辅助功能」权限，否则在 WorkBuddy 中启动 worker 时只填入提示词，不会自动发送。点击「去开启」后，在系统设置的列表中打开 ${ax.name} 的开关`,
+  };
+}
+
+export async function runDoctor({ root, install, multi = false, testBrowser = 'platform', spawnPlatform = 'dsh' }) {
   const out = [];
   let gitVersion = '';
   try { gitVersion = (await sh(root, ['--version'])).trim(); } catch {}
@@ -63,6 +75,9 @@ export async function runDoctor({ root, install, multi = false, testBrowser = 'p
       detail: ignored.includes('runtime.json') ? 'board.json、demos/、archive/ 提交；runtime.json、端口文件不提交' : '.ateam/.gitignore 中缺少 runtime.json，worker 运行状态会被提交进仓库。可在看板「待处理」中点击「修复」补全',
     });
   }
+
+  const ax = await accessibilityCheck(spawnPlatform);
+  if (ax) out.push(ax);
 
   // 设置里选了 ego-browser：查命令和 skill 在不在
   if (install && testBrowser === 'ego') {

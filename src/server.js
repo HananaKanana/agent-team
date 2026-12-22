@@ -12,7 +12,7 @@ import { handle } from './server/http.js';
 import { lanAddresses } from './server/install-info.js';
 import { onChange, pushAll, pushSoon, pushTimer, streams, sweepTick, wakeSoon } from './server/live.js';
 import { checkExternal } from './server/external.js';
-import { checkRotate, egoSource, publishEgo, recheck, refreshEgoProfiles, rotateSpawn } from './server/agents.js';
+import { checkRotate, egoSource, publishEgo, recheck, recheckAccessibility, refreshEgoProfiles, rotateSpawn } from './server/agents.js';
 import { checkUpdate, stopServer, UPDATE_EVERY } from './server/update.js';
 import { checkPush } from './server/push.js';
 import { loadUsageHistory, snapshotTokens, usageReport } from './server/usage.js';
@@ -67,6 +67,7 @@ export async function startServer({ root, port = 7700, autoPort = false, leaseMi
       if (browser === 'ego') refreshEgoProfiles().catch(() => {});
       pushSoon();
     }
+    recheckAccessibility().catch(() => {});
     publishEgo();
     checkExternal().catch(() => {}).finally(() => {
       if (store.state.tasks.some((t) => t.status === 'pending' && (t.accounts?.length || t.dependsOn.some((d) => d.includes(':'))))) wakeSoon();

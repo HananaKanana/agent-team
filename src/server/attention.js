@@ -35,7 +35,7 @@ export function attention() {
     const t = a.stale && a.currentTask ? taskOf(a.currentTask) : null;
     if (t) items.push({ key: `quiet:${a.id}`, text: `${a.id} 无响应（${t.id}）`, hash: `${t.jobId}/${t.id}`, act: { type: 'reclaim', task: t.id, agent: a.id } });
   }
-  for (const c of (doctor ?? []).filter((x) => !x.ok)) items.push({ key: `doctor:${c.key}`, text: `自检：${c.title}有问题`, hash: '' });
+  for (const c of (doctor ?? []).filter((x) => !x.ok)) items.push({ key: `doctor:${c.key}`, text: c.text ?? `自检：${c.title}有问题`, hash: '' });
   for (const it of codeAttention()) items.push(it);
   const busy = st.jobs.some((j) => !j.demo && (j.status === 'planning' || j.status === 'active'));
   if (busy && (st.noLeader || !leaderOnline())) items.push({ key: 'leader', text: st.noLeader ? '无 leader 模式' : 'leader 未连接', hash: '' });

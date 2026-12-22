@@ -1,7 +1,7 @@
 // 启动 worker、缺人时的启动角色、worker 换新会话、体检、ego-browser profile 列表
 
 import { execFile } from 'node:child_process';
-import { runDoctor } from '../doctor.js';
+import { accessibilityCheck, runDoctor } from '../doctor.js';
 import { WIN } from '../install.js';
 import { PLATFORM_LABEL, spawnWorker } from '../spawn.js';
 import { isBrowserRole } from '../format.js';
@@ -14,7 +14,15 @@ import { foreignHeld, loginFlags, profileAccounts, publishHeld, shareView } from
 export const spawnTimes = []; // 最近启动 worker 的时间，算上还没加入的
 export let doctor = null; // 自检结果：启动后在后台跑一次，看板打开「待处理」、点「修复」时重跑
 export async function recheck() {
-  doctor = await runDoctor({ root, install: installInfo(), multi: layout.mode === 'multi', testBrowser: store.config().testBrowser });
+  doctor = await runDoctor({ root, install: installInfo(), multi: layout.mode === 'multi', testBrowser: store.config().testBrowser, spawnPlatform: store.config().spawnPlatform });
+  pushSoon();
+}
+// 提示着要开「辅助功能」权限时每 20 秒看一次，用户开好后提示自己消失
+export async function recheckAccessibility() {
+  if (!doctor?.some((c) => c.key === 'accessibility' && !c.ok)) return;
+  const now = await accessibilityCheck(store.config().spawnPlatform);
+  if (now && !now.ok) return;
+  doctor = doctor.flatMap((c) => (c.key !== 'accessibility' ? [c] : now ? [now] : []));
   pushSoon();
 }
 // ego-browser 的 profile 列表（不含默认 profile，那是用户自己用的）。分给 worker 的是在看板「设置」里登记了账号的，

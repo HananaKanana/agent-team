@@ -49,7 +49,7 @@ function attentionItems() {
       items.push({ key: `quiet:${a.id}`, text: `${a.id} 无响应`, body: `${a.id} 长时间无活动（当前任务 ${a.currentTask}），请确认窗口状态` });
     }
   }
-  for (const c of data.doctor ?? []) items.push({ key: `doctor:${c.key}`, text: `自检：${c.title}有问题`, body: c.detail, fix: c.fix });
+  for (const c of data.doctor ?? []) items.push({ key: `doctor:${c.key}`, text: c.text ?? `自检：${c.title}有问题`, body: c.detail, fix: c.fix });
   // 多人协作：代码分支（与服务端 codeAttention 同一套规则）
   const code = data.code;
   if (code && !code.detached && !code.noUpstream) {
@@ -292,7 +292,7 @@ export function renderAttentionList() {
       return [el('div', { class: 'att-row' },
         el('span', { class: 'what' }, el('span', { class: `lozenge kind c-${ATT_KIND[i.key.split(':')[0]]?.[1] || 'pending'}` }, ATT_KIND[i.key.split(':')[0]]?.[0] || '其他'), el('span', null, i.body)),
         i.key === 'stale' ? el('span', { class: 'hint' }, '见右上角提示')
-          : i.key.startsWith('doctor:') ? (i.fix ? el('button', { class: 'btn sm', disabled: doctorFix.busy, onclick: stop(() => fixDoctor(i.key.slice(7))) }, doctorFix.busy === i.key.slice(7) ? '修复中…' : '修复') : null)
+          : i.key.startsWith('doctor:') ? (i.fix ? el('button', { class: 'btn sm', disabled: doctorFix.busy, onclick: stop(() => fixDoctor(i.key.slice(7))) }, doctorFix.busy === i.key.slice(7) ? '处理中…' : i.fix === true ? '修复' : i.fix) : null)
           : role ? el('button', { class: 'btn sm', onclick: stop(() => { open ? needsExpanded.delete(role) : needsExpanded.add(role); renderAttentionList(); }) }, open ? '收起' : '添加 worker')
           : el('button', { class: 'btn sm', onclick: stop(() => goAttention(i.key)) }, '去处理')),
         open ? el('div', { class: 'att-prompt' },

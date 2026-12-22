@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requestAccessibility } from './accessibility.js';
 import { AteamError } from './errors.js';
 import { ensureGitignore } from './git.js';
 import { claudeWorkerSettings } from './hook-install.js';
@@ -93,7 +94,7 @@ function workbuddyRunning() {
 
 const WORKBUDDY_SEND = join(dirname(fileURLToPath(import.meta.url)), 'workbuddy-send.jxa.js');
 const WORKBUDDY_WHY = {
-  denied: 'ateam 没有「辅助功能」权限，或升级后原来的授权已失效',
+  denied: '缺少「辅助功能」权限',
   'not-running': 'WorkBuddy 没有在运行',
   'not-filled': '没有等到提示词填入输入框',
   'no-cwd': '工作目录没有切换到本项目，请先核对',
@@ -156,6 +157,14 @@ function pressEnterInWorkbuddyWin() {
   }
 }
 
+// 没有权限时替用户打开授权页。leader 会连着自动启动几个 worker，10 分钟内只打开一次
+let axAskedAt = 0;
+async function askAccessibility() {
+  if (Date.now() - axAskedAt < 10 * 60 * 1000) return null;
+  axAskedAt = Date.now();
+  return requestAccessibility();
+}
+
 async function spawnWorkbuddy(root, text) {
   if (WIN) return spawnWorkbuddyWin(root, text);
   if (process.platform !== 'darwin') throw new AteamError('INVALID', '在 WorkBuddy 中自动启动 worker 目前只支持 macOS 和 Windows。');
@@ -176,7 +185,9 @@ async function spawnWorkbuddy(root, text) {
       try { done(JSON.parse(stdout)); } catch { done({ sent: false }); }
     });
   });
-  return out.sent ? { sent: true } : { sent: false, denied: out.why === 'denied', reason: WORKBUDDY_WHY[out.why] ?? '自动发送失败' };
+  if (out.sent) return { sent: true };
+  const ax = out.why === 'denied' ? await askAccessibility() : null;
+  return { sent: false, denied: out.why === 'denied', app: ax?.name ?? 'ateam', reason: WORKBUDDY_WHY[out.why] ?? '自动发送失败' };
 }
 
 // 找 claude 命令，返回绝对路径（找不到返回 null）。ateam serve 常由菜单栏程序启动，自己的 PATH 不全；
@@ -252,8 +263,8 @@ export async function spawnWorker({ root, role, name, platform = 'dsh', fallback
 async function spawnOther({ root, role, name, platform }) {
   if (platform === 'workbuddy') {
     const text = `使用 ateam-worker skill，角色 ${role}${name ? `，名字 ${name}` : ''}`;
-    const { sent, reason, denied } = await spawnWorkbuddy(root, text);
-    return { platform, sessionId: null, inWorkspace: true, text, sent, ...(sent ? {} : { note: WIN ? `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中按回车发送。` : `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中点击发送。${denied ? '要自动发送，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 ateam（在终端运行 ateam serve 的，允许该终端）。列表中已有 ateam 且已打开时，先用「−」移除再重新添加。' : ''}` }) };
+    const { sent, reason, denied, app } = await spawnWorkbuddy(root, text);
+    return { platform, sessionId: null, inWorkspace: true, text, sent, ...(sent ? {} : { note: WIN ? `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中按回车发送。` : `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中点击发送。${denied ? `要自动发送，请在系统设置的「隐私与安全性 → 辅助功能」中打开 ${app} 的开关，只需设置一次。` : ''}` }) };
   }
   const key = launchKey();
   const port = await findLauncher(key);

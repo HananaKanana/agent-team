@@ -556,7 +556,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifica
         DispatchQueue.global().async {
             var body: [String: Any] = ["role": role, "by": "user"]
             if let plat = info["platform"] { body["platform"] = plat }
-            let out = httpJSON("http://127.0.0.1:\(port)/api/spawn", post: true, body: body, timeout: 30)
+            let out = httpJSON("http://127.0.0.1:\(port)/api/spawn", post: true, body: body, timeout: 60)
             DispatchQueue.main.async {
                 guard let out = out else { self.alert("启动 worker 失败", "无法连接该项目的 ateam 服务。"); return }
                 if (out["ok"] as? Bool) != true { self.alert("启动 worker 失败", out["message"] as? String ?? "未知错误"); return }

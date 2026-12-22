@@ -168,7 +168,7 @@ if [ -f "$SIGNING/fingerprint" ]; then
     codesign -d -r- "$MENU_APP" 2>&1 | grep -qi "certificate leaf = H\"$SIGN_ID\"" || die "菜单栏程序没有用固定证书签名"
     echo "  ✓ 固定证书签名（${SIGN_ID}）"
 else
-    echo "  ⚠ 没有签名证书，用 ad-hoc 签名：装了这个包要重新授权「辅助功能」。生成证书：bash agent-installer/mac/make-cert.sh"
+    echo "  ⚠ 没有签名证书，用 ad-hoc 签名：装了这个包要重新授权「辅助功能」。导入证书：bash agent-installer/mac/import-cert.sh"
     codesign --force --sign - "$MENU_APP"
 fi
 chmod -R a+rX "$ROOT"

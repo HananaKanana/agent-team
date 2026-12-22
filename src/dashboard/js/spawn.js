@@ -39,7 +39,7 @@ async function startSpawn(role, taskId, platform = null) {
   const where = PLATFORMS[out.platform] ?? platformLabel(role);
   const done = out.platform === 'claude' ? '已在新的终端窗口中启动 Claude Code' : `已在 ${where} 中新建会话`;
   spawnState = out.ok
-    ? { role, taskId, busy: false, msg: (out.notice ?? '') + (out.sent ? `${done}，worker 加入后将显示在下方「在线 worker」中。` : (out.note || '已填入提示词，请在对应窗口中按回车发送。')) + (out.over ? `当前在线 worker 将达 ${out.count} 个，已超过设定的上限（${out.max} 个）。` : ''), error: false }
+    ? { role, taskId, busy: false, msg: (out.notice ?? '') + (out.sent ? `${done}，worker 加入后将显示在下方「在线 worker」中。` : (out.note || '已填入提示词，请在对应窗口中手动发送。')) + (out.over ? `当前在线 worker 将达 ${out.count} 个，已超过设定的上限（${out.max} 个）。` : ''), error: false }
     : { role, taskId, busy: false, msg: out.message || '启动失败。', error: true };
   rerenderSpawn();
   // 提示过一会儿自动消失：成功的 10 秒，出错的 30 秒（留时间看清原因）

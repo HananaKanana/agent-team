@@ -1,13 +1,14 @@
 // 在 agent 平台里新开一个 worker 会话并发出开场提示词。
 // - DeepSeek Harness：通过 ateam 自带的 DSH 插件（dsh-plugin/），它只接受带密钥的本机请求
 // - WorkBuddy：它的任务链接只把提示词和工作目录填进输入框、不发送（有意的安全设计），
-//   所以填好后再模拟按一次回车。按键要求运行 ateam serve 的终端有 macOS「辅助功能」权限，
-//   没有权限时停在「已填好」，请用户自己按回车
+//   所以填好后再由 ateam 点发送按钮（Mac 用 workbuddy-send.jxa.js，Windows 模拟按一次回车）。Mac 上要求
+//   运行 ateam serve 的程序（ateam 或终端）有「辅助功能」权限，没有权限时停在「已填好」，请用户自己发送
 // - Claude Code：新开一个终端窗口运行 claude，提示词直接带在命令里。ateam 的 hook 经 --settings 只给这个会话
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AteamError } from './errors.js';
 import { ensureGitignore } from './git.js';
 import { claudeWorkerSettings } from './hook-install.js';
@@ -90,13 +91,15 @@ function workbuddyRunning() {
   }
 }
 
-function frontmostIsWorkbuddy() {
-  try {
-    return execFileSync('osascript', ['-e', 'tell application "System Events" to get bundle identifier of first process whose frontmost is true'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === WORKBUDDY_ID;
-  } catch {
-    return false;
-  }
-}
+const WORKBUDDY_SEND = join(dirname(fileURLToPath(import.meta.url)), 'workbuddy-send.jxa.js');
+const WORKBUDDY_WHY = {
+  denied: 'ateam 没有「辅助功能」权限，或升级后原来的授权已失效',
+  'not-running': 'WorkBuddy 没有在运行',
+  'not-filled': '没有等到提示词填入输入框',
+  'no-cwd': '工作目录没有切换到本项目，请先核对',
+  'no-button': '没有找到发送按钮，可能是 WorkBuddy 的界面有变化',
+  'not-cleared': '点击发送后提示词仍在输入框中',
+};
 
 // Windows：打开 workbuddy:// 链接（系统按协议交给 WorkBuddy），填好提示词和工作目录后模拟按一次回车
 function openLinkWin(link) {
@@ -167,17 +170,13 @@ async function spawnWorkbuddy(root, text) {
     await sleep(6000);
   }
   const link = `workbuddy://task?${new URLSearchParams({ action: 'start', prompt: text, cwd: root })}`;
-  execFileSync('open', [link], { stdio: 'ignore' });
-  await sleep(2500);
-  // 只在 WorkBuddy 确实在最前面时按回车，免得按到别的窗口里
-  if (!frontmostIsWorkbuddy()) return { sent: false, reason: 'WorkBuddy 没有切到最前面' };
-  try {
-    execFileSync('osascript', ['-e', 'tell application "System Events" to key code 36'], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
-    return { sent: true };
-  } catch (err) {
-    const denied = /1002|不允许发送按键|not allowed to send keystrokes/i.test(String(err.stderr ?? err.message));
-    return { sent: false, reason: denied ? '运行 ateam serve 的终端没有「辅助功能」权限' : '模拟按键失败' };
-  }
+  // 最长等十几秒，不能用同步调用：会卡住整个服务
+  const out = await new Promise((done) => {
+    execFile('osascript', ['-l', 'JavaScript', WORKBUDDY_SEND, link, text, basename(root)], { encoding: 'utf8', timeout: 40000 }, (_err, stdout) => {
+      try { done(JSON.parse(stdout)); } catch { done({ sent: false }); }
+    });
+  });
+  return out.sent ? { sent: true } : { sent: false, denied: out.why === 'denied', reason: WORKBUDDY_WHY[out.why] ?? '自动发送失败' };
 }
 
 // 找 claude 命令，返回绝对路径（找不到返回 null）。ateam serve 常由菜单栏程序启动，自己的 PATH 不全；
@@ -253,8 +252,8 @@ export async function spawnWorker({ root, role, name, platform = 'dsh', fallback
 async function spawnOther({ root, role, name, platform }) {
   if (platform === 'workbuddy') {
     const text = `使用 ateam-worker skill，角色 ${role}${name ? `，名字 ${name}` : ''}`;
-    const { sent, reason } = await spawnWorkbuddy(root, text);
-    return { platform, sessionId: null, inWorkspace: true, text, sent, ...(sent ? {} : { note: WIN ? `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中按回车发送。` : `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中按回车发送。要自动发送，在「系统设置 → 隐私与安全性 → 辅助功能」里允许运行 ateam serve 的终端。` }) };
+    const { sent, reason, denied } = await spawnWorkbuddy(root, text);
+    return { platform, sessionId: null, inWorkspace: true, text, sent, ...(sent ? {} : { note: WIN ? `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中按回车发送。` : `提示词和工作目录已填入 WorkBuddy 的输入框，但没有自动发送（${reason}）。请在 WorkBuddy 中点击发送。${denied ? '要自动发送，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 ateam（在终端运行 ateam serve 的，允许该终端）。列表中已有 ateam 且已打开时，先用「−」移除再重新添加。' : ''}` }) };
   }
   const key = launchKey();
   const port = await findLauncher(key);

@@ -155,8 +155,22 @@ for spec in 16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:ic
 done
 iconutil -c icns "$ICON_DIR/ateam.iconset" -o "$MENU_APP/Contents/Resources/ateam.icns"
 
-# 菜单栏程序用 ad-hoc 签名（不是 node，node 不碰）
-codesign --force --sign - "$MENU_APP"
+# 给菜单栏程序签名（不是 node，node 不碰）。用固定的自签名证书，用户给的「辅助功能」授权升级后才不会失效；
+# 没有证书时退回 ad-hoc 签名，只适合自己试，release.sh 会拒绝发布
+SIGNING="${ATEAM_SIGNING_DIR:-$HOME/.config/ateam-signing}"
+if [ -f "$SIGNING/fingerprint" ]; then
+    SIGN_ID="$(cat "$SIGNING/fingerprint")"
+    security unlock-keychain -p "$(cat "$SIGNING/password")" "$SIGNING/ateam.keychain-db"
+    # 不联网取时间戳；签名要求写明：同一个标识、同一张证书
+    codesign --force --timestamp=none --keychain "$SIGNING/ateam.keychain-db" --sign "$SIGN_ID" \
+        -r="designated => identifier \"$MENU_ID\" and certificate leaf = H\"$SIGN_ID\"" "$MENU_APP"
+    codesign --verify --strict "$MENU_APP" || die "菜单栏程序签名校验不过"
+    codesign -d -r- "$MENU_APP" 2>&1 | grep -qi "certificate leaf = H\"$SIGN_ID\"" || die "菜单栏程序没有用固定证书签名"
+    echo "  ✓ 固定证书签名（${SIGN_ID}）"
+else
+    echo "  ⚠ 没有签名证书，用 ad-hoc 签名：装了这个包要重新授权「辅助功能」。生成证书：bash agent-installer/mac/make-cert.sh"
+    codesign --force --sign - "$MENU_APP"
+fi
 chmod -R a+rX "$ROOT"
 
 # ---------------------------------------------------------------- 4. 打包

@@ -30,6 +30,8 @@ gh auth status >/dev/null 2>&1 || die "gh 没有登录：运行 gh auth login"
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || die "请在 main 分支上发布"
 [ -z "$(git status --porcelain)" ] || die "工作区有未提交的改动，先提交或清理"
+# 没有固定证书会退回 ad-hoc 签名，所有人升级后「辅助功能」授权都会失效
+[ -f "${ATEAM_SIGNING_DIR:-$HOME/.config/ateam-signing}/fingerprint" ] || die "没有签名证书（~/.config/ateam-signing）。从备份恢复；从来没有生成过才运行 bash agent-installer/mac/make-cert.sh"
 git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null && die "tag v$NEW 已存在"
 
 CUR="$(node -p "require('./package.json').version")"
